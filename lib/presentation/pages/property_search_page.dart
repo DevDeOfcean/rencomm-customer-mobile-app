@@ -1,16 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/di/injection_container.dart';
+import '../../core/services/wishlist_service.dart';
 import '../../core/models/property_model.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/repositories/property_repository.dart';
 import '../widgets/category_chip.dart';
 import '../widgets/property_card.dart';
-import '../widgets/property_enquiry_modal.dart';
 import '../widgets/property_filter_modal.dart';
 import 'property_details_page.dart';
 
@@ -153,7 +152,8 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
         list.sort((a, b) => _getPriceNumber(b).compareTo(_getPriceNumber(a)));
         break;
       case 'name_asc':
-        list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        list.sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
         break;
       case 'recommended':
       default:
@@ -180,8 +180,10 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
       context,
       currentCriteria: _filterCriteria,
       onApply: (newCriteria) {
-        final categoryChanged = _filterCriteria.category != newCriteria.category;
-        final vacantChanged = _filterCriteria.vacantOnly != newCriteria.vacantOnly;
+        final categoryChanged =
+            _filterCriteria.category != newCriteria.category;
+        final vacantChanged =
+            _filterCriteria.vacantOnly != newCriteria.vacantOnly;
 
         setState(() {
           _filterCriteria = newCriteria;
@@ -205,185 +207,6 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
       _filterCriteria = _filterCriteria.copyWith(category: category);
     });
     _fetchProperties();
-  }
-
-  void _openEnquiryForProperty(PropertyModel property) {
-    PropertyEnquiryModal.show(
-      context,
-      propertyId: property.id,
-      propertyName: property.name,
-      propertyLocation: property.address,
-      propertyImage: property.images.isNotEmpty ? property.images.first : null,
-    );
-  }
-
-  Future<void> _makePhoneCall(String? rawPhone) async {
-    final phone = rawPhone?.replaceAll(RegExp(r'\s+'), '');
-    if (phone == null || phone.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Contact number is not available.')),
-      );
-      return;
-    }
-    final uri = Uri.parse('tel:$phone');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    }
-  }
-
-  Future<void> _openWhatsApp(String? rawPhone, String propertyName) async {
-    if (rawPhone == null || rawPhone.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('WhatsApp contact is not available.')),
-      );
-      return;
-    }
-    var cleanPhone = rawPhone.replaceAll(RegExp(r'[^\d+]'), '');
-    if (cleanPhone.startsWith('+')) cleanPhone = cleanPhone.substring(1);
-    final message = Uri.encodeComponent(
-      'Hello, I am interested in inquiring about "$propertyName". Can you please share more details?',
-    );
-    final uri = Uri.parse('https://wa.me/$cleanPhone?text=$message');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
-
-  void _showContactAdminModal(PropertyModel property) {
-    final phone = property.managerPhone ?? '+974 5555 1234';
-    final name = property.managerName ?? 'Property Admin';
-
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.phone_in_talk_rounded,
-                      color: AppTheme.primaryBlue,
-                      size: 24,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Contact Property Admin',
-                      style: GoogleFonts.inter(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.gray900,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Inquire directly about "${property.name}"',
-                  style: GoogleFonts.inter(fontSize: 13, color: AppTheme.gray600),
-                ),
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppTheme.gray50,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppTheme.gray200),
-                  ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        backgroundColor: AppTheme.primaryBlue.withValues(alpha: 0.12),
-                        child: const Icon(Icons.person, color: AppTheme.primaryBlue),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name,
-                              style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.bold, fontSize: 14),
-                            ),
-                            Text(
-                              phone,
-                              style: GoogleFonts.inter(
-                                  fontSize: 13, color: AppTheme.gray600),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.call_rounded, size: 18),
-                        label: const Text('Call Admin'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          side: BorderSide(
-                              color: Theme.of(context).colorScheme.primary),
-                        ),
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _makePhoneCall(phone);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                        label: const Text('WhatsApp'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.teal.shade700,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 0,
-                        ),
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _openWhatsApp(phone, property.name);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
   }
 
   @override
@@ -447,8 +270,8 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
                               )
                             : null,
                         border: InputBorder.none,
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
                       ),
                     ),
                   ),
@@ -463,7 +286,7 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
                       onTap: _openFilterModal,
                       borderRadius: BorderRadius.circular(14),
                       child: Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(9),
                         decoration: BoxDecoration(
                           color: activeFilterCount > 0
                               ? AppTheme.primaryBlue
@@ -477,8 +300,10 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
                         ),
                         child: Icon(
                           Icons.tune_rounded,
-                          color: activeFilterCount > 0 ? Colors.white : AppTheme.primaryBlue,
-                          size: 22,
+                          color: activeFilterCount > 0
+                              ? Colors.white
+                              : AppTheme.primaryBlue,
+                          size: 19,
                         ),
                       ),
                     ),
@@ -492,7 +317,8 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
                             color: AppTheme.errorColor,
                             shape: BoxShape.circle,
                           ),
-                          constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                          constraints:
+                              const BoxConstraints(minWidth: 18, minHeight: 18),
                           child: Text(
                             '$activeFilterCount',
                             style: const TextStyle(
@@ -521,8 +347,8 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
               child: Row(
                 children: _quickCategories.map((cat) {
                   final label = cat['label'] as String;
-                  final isSelected =
-                      _filterCriteria.category.toLowerCase() == label.toLowerCase();
+                  final isSelected = _filterCriteria.category.toLowerCase() ==
+                      label.toLowerCase();
                   return CategoryChip(
                     label: label,
                     icon: cat['icon'] as IconData,
@@ -555,7 +381,8 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
                             : 'Booked Only',
                         onRemove: () {
                           setState(() {
-                            _filterCriteria = _filterCriteria.copyWith(clearVacantOnly: true);
+                            _filterCriteria =
+                                _filterCriteria.copyWith(clearVacantOnly: true);
                           });
                           _fetchProperties();
                         },
@@ -578,7 +405,8 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
                         'Sort: ${_filterCriteria.sortBy.replaceAll("_", " ").toUpperCase()}',
                         onRemove: () {
                           setState(() {
-                            _filterCriteria = _filterCriteria.copyWith(sortBy: 'recommended');
+                            _filterCriteria =
+                                _filterCriteria.copyWith(sortBy: 'recommended');
                           });
                           _applyClientFiltersAndSort();
                         },
@@ -656,12 +484,14 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
                               Text(
                                 _errorMessage!,
                                 textAlign: TextAlign.center,
-                                style: GoogleFonts.inter(color: AppTheme.errorColor),
+                                style: GoogleFonts.inter(
+                                    color: AppTheme.errorColor),
                               ),
                               const SizedBox(height: 16),
                               ElevatedButton.icon(
                                 onPressed: _fetchProperties,
-                                icon: const Icon(Icons.refresh_rounded, size: 18),
+                                icon:
+                                    const Icon(Icons.refresh_rounded, size: 18),
                                 label: const Text('Try Again'),
                               ),
                             ],
@@ -710,7 +540,8 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
                                     onPressed: () {
                                       _searchController.clear();
                                       setState(() {
-                                        _filterCriteria = const PropertyFilterCriteria();
+                                        _filterCriteria =
+                                            const PropertyFilterCriteria();
                                       });
                                       _fetchProperties();
                                     },
@@ -725,7 +556,8 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
                             child: ListView.separated(
                               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                               itemCount: _displayedProperties.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 16),
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 16),
                               itemBuilder: (context, index) {
                                 final property = _displayedProperties[index];
                                 final hasImages = property.images.isNotEmpty;
@@ -733,33 +565,33 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
                                     ? property.images.first
                                     : 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267';
 
-                                return PropertyCard(
-                                  imageUrl: imageUrl,
-                                  name: property.name,
-                                  location: property.address ?? 'Prime Location, Dubai',
-                                  price: property.displayPrice,
-                                  rating: 4.9,
-                                  isAvailable: property.isAvailable,
-                                  actionLabel: widget.isGuest ? 'Contact Admin' : 'Enquire',
-                                  actionIcon: widget.isGuest
-                                      ? Icons.phone_in_talk_rounded
-                                      : Icons.chat_bubble_outline_rounded,
-                                  onEnquire: () {
-                                    if (widget.isGuest) {
-                                      _showContactAdminModal(property);
-                                    } else {
-                                      _openEnquiryForProperty(property);
-                                    }
-                                  },
-                                  onTap: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => PropertyDetailsPage(
-                                          property: property.toDashboardProperty(),
-                                          isGuest: widget.isGuest,
-                                        ),
-                                      ),
+                                return ListenableBuilder(
+                                  listenable: WishlistService.instance,
+                                  builder: (context, _) {
+                                    final dashProp = property.toDashboardProperty();
+                                    return PropertyCard(
+                                      imageUrl: imageUrl,
+                                      name: property.name,
+                                      location: property.locationLabel,
+                                      price: property.displayPrice,
+                                      rating: 4.9,
+                                      isAvailable: property.isAvailable,
+                                      floorCount: property.floors.length,
+                                      roomCount: property.roomCount,
+                                      showWishlistButton: !widget.isGuest,
+                                      isWishlisted: WishlistService.instance.isWishlisted(property.id),
+                                      onWishlistToggle: () => WishlistService.instance.toggle(dashProp),
+                                      onTap: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => PropertyDetailsPage(
+                                              property: dashProp,
+                                              isGuest: widget.isGuest,
+                                            ),
+                                          ),
+                                        );
+                                      },
                                     );
                                   },
                                 );
@@ -772,7 +604,8 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
     );
   }
 
-  Widget _buildActiveFilterChip(String label, {required VoidCallback onRemove}) {
+  Widget _buildActiveFilterChip(String label,
+      {required VoidCallback onRemove}) {
     return Container(
       margin: const EdgeInsets.only(right: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -795,7 +628,8 @@ class _PropertySearchPageState extends State<PropertySearchPage> {
           const SizedBox(width: 4),
           InkWell(
             onTap: onRemove,
-            child: const Icon(Icons.close_rounded, size: 14, color: AppTheme.primaryBlue),
+            child: const Icon(Icons.close_rounded,
+                size: 14, color: AppTheme.primaryBlue),
           ),
         ],
       ),

@@ -7,12 +7,14 @@ import 'payment_history_page.dart';
 import 'repair_request_list_page.dart';
 import 'my_documents_page.dart';
 import 'my_enquiries_page.dart';
+import 'my_wishlist_page.dart';
 import 'family_members_page.dart';
 import 'notifications_page.dart';
 import 'property_search_page.dart';
 import 'login_page.dart';
 import 'my_profile_page.dart';
 import 'settings_page.dart';
+import 'customer_tenant_feature_gate_page.dart';
 
 import '../blocs/auth/auth_bloc.dart';
 import '../blocs/auth/auth_state.dart';
@@ -172,7 +174,55 @@ class ProfilePage extends StatelessWidget {
                 if (isCustomer) ...[
                   _buildProfileMenuItem(
                     context,
-                    Icons.folder_rounded,
+                    Icons.description_rounded,
+                    'My Leases',
+                    () => _openCustomerTenantFeature(
+                      context,
+                      title: 'My Leases',
+                      pageBuilder: (tenantId) =>
+                          MyLeasesPage(tenantId: tenantId),
+                    ),
+                    subtitle: 'View your lease details',
+                  ),
+                  _buildProfileMenuItem(
+                    context,
+                    Icons.payment_rounded,
+                    'Payment History',
+                    () => _openCustomerTenantFeature(
+                      context,
+                      title: 'Payment History',
+                      pageBuilder: (tenantId) =>
+                          PaymentHistoryPage(tenantId: tenantId),
+                    ),
+                    subtitle: 'View rent payments and balances',
+                  ),
+                  _buildProfileMenuItem(
+                    context,
+                    Icons.home_repair_service_outlined,
+                    'Services',
+                    () => _openCustomerTenantFeature(
+                      context,
+                      title: 'Services',
+                      pageBuilder: (tenantId) =>
+                          RepairRequestListPage(tenantId: tenantId),
+                    ),
+                    subtitle: 'View repairs and extra service requests',
+                  ),
+                  _buildProfileMenuItem(
+                    context,
+                    Icons.group_outlined,
+                    'Family Members',
+                    () => _openCustomerTenantFeature(
+                      context,
+                      title: 'Family Members',
+                      pageBuilder: (tenantId) =>
+                          FamilyMembersPage(tenantId: tenantId),
+                    ),
+                    subtitle: 'View and manage household members',
+                  ),
+                  _buildProfileMenuItem(
+                    context,
+                    Icons.folder_outlined,
                     'My Documents',
                     () {
                       Navigator.push(
@@ -184,7 +234,19 @@ class ProfilePage extends StatelessWidget {
                   ),
                   _buildProfileMenuItem(
                     context,
-                    Icons.question_answer_rounded,
+                    Icons.favorite_border_rounded,
+                    'My Wishlist',
+                    () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const MyWishlistPage()),
+                      );
+                    },
+                    subtitle: 'View your saved properties',
+                  ),
+                  _buildProfileMenuItem(
+                    context,
+                    Icons.question_answer_outlined,
                     'My Enquiries',
                     () {
                       Navigator.push(
@@ -196,7 +258,7 @@ class ProfilePage extends StatelessWidget {
                   ),
                   _buildProfileMenuItem(
                     context,
-                    Icons.home_work_rounded,
+                    Icons.home_work_outlined,
                     'Explore Properties',
                     () {
                       Navigator.push(
@@ -210,20 +272,26 @@ class ProfilePage extends StatelessWidget {
                   ),
                 ] else ...[
                   // Tenant menu items
-                  _buildProfileMenuItem(context, Icons.description_rounded, 'My Leases', () {
+                  _buildProfileMenuItem(context, Icons.description_outlined, 'My Leases', () {
                     Navigator.push(context, MaterialPageRoute(builder: (_) => const MyLeasesPage()));
                   }),
-                  _buildProfileMenuItem(context, Icons.payment_rounded, 'Payment History', () {
+                  _buildProfileMenuItem(context, Icons.payment_outlined, 'Payment History', () {
                     Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentHistoryPage()));
                   }),
-                  _buildProfileMenuItem(context, Icons.home_repair_service_rounded, 'Services', () {
+                  _buildProfileMenuItem(context, Icons.home_repair_service_outlined, 'Services', () {
                     Navigator.push(context, MaterialPageRoute(builder: (_) => const RepairRequestListPage()));
                   }),
-                  _buildProfileMenuItem(context, Icons.folder_rounded, 'My Documents', () {
+                  _buildProfileMenuItem(context, Icons.folder_outlined, 'My Documents', () {
                     Navigator.push(context, MaterialPageRoute(builder: (_) => const MyDocumentsPage()));
                   }),
-                  _buildProfileMenuItem(context, Icons.group_rounded, 'Family Members', () {
+                  _buildProfileMenuItem(context, Icons.group_outlined, 'Family Members', () {
                     Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyMembersPage()));
+                  }),
+                  _buildProfileMenuItem(context, Icons.favorite_border_rounded, 'My Wishlist', () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const MyWishlistPage()),
+                    );
                   }),
                   _buildProfileMenuItem(context, Icons.help_outline_rounded, 'My Enquiries', () {
                     Navigator.push(context, MaterialPageRoute(builder: (_) => const MyEnquiriesPage()));
@@ -236,7 +304,7 @@ class ProfilePage extends StatelessWidget {
                     final unreadCount = notifState is NotificationLoaded ? notifState.unreadCount : 0;
                     return _buildProfileMenuItem(
                       context,
-                      Icons.notifications_rounded,
+                      Icons.notifications_outlined,
                       'Notifications',
                       () {
                         Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsPage()));
@@ -309,6 +377,21 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
+  void _openCustomerTenantFeature(
+    BuildContext context, {
+    required String title,
+    required Widget Function(String tenantId) pageBuilder,
+  }) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CustomerTenantFeatureGatePage(
+          title: title,
+          pageBuilder: pageBuilder,
+        ),
+      ),
+    );
+  }
 
   Widget _buildProfileMenuItem(
     BuildContext context,

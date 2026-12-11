@@ -86,6 +86,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
       final authState = context.read<AuthBloc>().state;
       final isCustomer = authState is AuthAuthenticated && authState.user.role == 'customer';
+      final previousQatarId = authState is AuthAuthenticated ? (authState.user.qatarId ?? '').trim() : '';
+      final qatarIdChanged = updatedQatarId.isNotEmpty && updatedQatarId != previousQatarId;
 
       if (isCustomer) {
         final apiClient = getIt<ApiClient>();
@@ -111,7 +113,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
       // Refresh current user session state
       if (mounted) {
         context.read<AuthBloc>().add(const AuthGetCurrentUser());
-        _showSnackbar('Profile updated successfully!');
+        _showSnackbar(
+          qatarIdChanged
+              ? 'Profile updated. Qatar ID change submitted for Super Admin verification.'
+              : 'Profile updated successfully!',
+        );
         Navigator.pop(context, true);
       }
     } catch (e) {

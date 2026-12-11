@@ -391,11 +391,11 @@ class _MyEnquiriesPageState extends State<MyEnquiriesPage> {
   void _showNewEnquiryDialog() async {
     final enquiryTypes = [
       'General Enquiry',
-      'Lease Inquiry / Extension',
+      'Lease Enquiry / Extension',
       'Property Visit Request',
       'Request for Floor Plan / Documents',
       'Maintenance & Facility Query',
-      'Payment / Billing Inquiry',
+      'Payment / Billing Enquiry',
       'Other',
     ];
 
@@ -445,7 +445,7 @@ class _MyEnquiriesPageState extends State<MyEnquiriesPage> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Our management team will review and respond to your inquiry.',
+                      'Our management team will review and respond to your enquiry.',
                       style: TextStyle(color: Colors.grey[600], fontSize: 13),
                     ),
                     const SizedBox(height: 20),
@@ -499,11 +499,11 @@ class _MyEnquiriesPageState extends State<MyEnquiriesPage> {
                           child: DropdownButton<String?>(
                             value: selectedPropertyId,
                             isExpanded: true,
-                            hint: const Text('None (General inquiry)'),
+                            hint: const Text('None (General enquiry)'),
                             items: [
                               const DropdownMenuItem<String?>(
                                 value: null,
-                                child: Text('None (General inquiry)'),
+                                child: Text('None (General enquiry)'),
                               ),
                               ...properties.map((p) {
                                 return DropdownMenuItem<String?>(
@@ -534,7 +534,7 @@ class _MyEnquiriesPageState extends State<MyEnquiriesPage> {
                       controller: detailsController,
                       maxLines: 4,
                       decoration: InputDecoration(
-                        hintText: 'Enter your inquiry questions or details here...',
+                        hintText: 'Enter your enquiry questions or details here...',
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(color: Colors.grey.shade300),

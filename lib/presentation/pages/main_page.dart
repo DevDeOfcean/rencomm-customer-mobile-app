@@ -35,6 +35,7 @@ class _MainPageState extends State<MainPage> {
           ]
         : isCustomer
             ? const [
+                HomeDashboardPage(),
                 PropertySearchPage(isGuest: false),
                 MyEnquiriesPage(),
                 ProfilePage(),

@@ -7,6 +7,9 @@ class PropertyModel extends Equatable {
   final String name;
   final String type;
   final String? address;
+  final String? city;
+  final String? state;
+  final String? country;
   final String createdAt;
   final String updatedAt;
   final String? createdByName;
@@ -24,6 +27,9 @@ class PropertyModel extends Equatable {
     required this.name,
     required this.type,
     this.address,
+    this.city,
+    this.state,
+    this.country,
     required this.createdAt,
     required this.updatedAt,
     this.createdByName,
@@ -39,7 +45,35 @@ class PropertyModel extends Equatable {
 
   bool get isAvailable {
     if (rooms.isEmpty) return true;
-    return rooms.any((r) => r.status.toLowerCase() == 'available' || r.activeTenantsCount == 0);
+    return rooms.any((r) =>
+        r.status.toLowerCase() == 'available' || r.activeTenantsCount == 0);
+  }
+
+  int get roomCount {
+    final roomIds = <String>{};
+    var count = 0;
+    for (final room in [
+      ...rooms,
+      for (final floor in floors) ...floor.rooms,
+    ]) {
+      if (room.id.isEmpty || roomIds.add(room.id)) count++;
+    }
+    return count;
+  }
+
+  String get locationLabel {
+    final fullAddress = address?.trim();
+    if (fullAddress != null && fullAddress.isNotEmpty) return fullAddress;
+
+    final locality = [city, state, country]
+        .whereType<String>()
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toSet()
+        .join(', ');
+    return locality.isNotEmpty
+        ? locality
+        : 'Location details available on enquiry';
   }
 
   String get displayPrice {
@@ -77,6 +111,9 @@ class PropertyModel extends Equatable {
       name: name,
       type: type,
       address: address,
+      city: city,
+      state: state,
+      country: country,
       images: images,
       amenities: amenities,
       managerName: managerName ?? createdByName,
@@ -84,14 +121,18 @@ class PropertyModel extends Equatable {
       managerEmail: managerEmail,
       isAvailable: isAvailable,
       displayPrice: displayPrice,
-      rooms: rooms.map((r) => dm.RoomInfo(
-        id: r.id,
-        number: r.number,
-        type: r.type,
-        status: r.status,
-        defaultRent: r.defaultRent,
-        defaultDeposit: r.defaultDeposit,
-      )).toList(),
+      floorCount: floors.length,
+      roomCount: roomCount,
+      rooms: rooms
+          .map((r) => dm.RoomInfo(
+                id: r.id,
+                number: r.number,
+                type: r.type,
+                status: r.status,
+                defaultRent: r.defaultRent,
+                defaultDeposit: r.defaultDeposit,
+              ))
+          .toList(),
     );
   }
 
@@ -101,16 +142,20 @@ class PropertyModel extends Equatable {
       name: json['name'] ?? '',
       type: json['type'] ?? '',
       address: json['address'],
+      city: json['city']?.toString(),
+      state: json['state']?.toString(),
+      country: json['country']?.toString(),
       createdAt: json['createdAt'] ?? '',
       updatedAt: json['updatedAt'] ?? '',
       createdByName: json['createdBy']?['name'],
       createdById: json['createdById'],
       images: (json['images'] as List<dynamic>?)?.map((e) {
-        final url = e.toString();
-        if (url.startsWith('http')) return url;
-        if (url.startsWith('/')) return '${ApiConstants.serverUrl}$url';
-        return '${ApiConstants.serverUrl}/$url';
-      }).toList() ?? [],
+            final url = e.toString();
+            if (url.startsWith('http')) return url;
+            if (url.startsWith('/')) return '${ApiConstants.serverUrl}$url';
+            return '${ApiConstants.serverUrl}/$url';
+          }).toList() ??
+          [],
       amenities: (json['amenities'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
@@ -135,6 +180,9 @@ class PropertyModel extends Equatable {
       'name': name,
       'type': type,
       'address': address,
+      'city': city,
+      'state': state,
+      'country': country,
       'createdAt': createdAt,
       'updatedAt': updatedAt,
       'images': images,
@@ -153,6 +201,9 @@ class PropertyModel extends Equatable {
         name,
         type,
         address,
+        city,
+        state,
+        country,
         createdAt,
         updatedAt,
         createdByName,

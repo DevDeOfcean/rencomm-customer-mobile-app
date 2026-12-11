@@ -3,8 +3,11 @@ class ApiConstants {
   // Use 10.0.2.2 for Android Emulator to access localhost
   // Primary: Direct USB reverse tunnel (127.0.0.1:5001)
   static const String usbServerUrl = 'http://127.0.0.1:5001';
-  // Fallback: Local Wi-Fi LAN IP (192.168.1.6:5001)
-  static const String wifiServerUrl = 'http://192.168.1.6:5001';
+  // The launch script supplies the current development machine Wi-Fi address.
+  static const String wifiServerUrl = String.fromEnvironment(
+    'API_WIFI_SERVER_URL',
+    defaultValue: 'http://192.168.1.7:5001',
+  );
 
   static String serverUrl = usbServerUrl;
 
@@ -26,6 +29,7 @@ class ApiConstants {
   static const String changePassword = '/auth/change-password';
   static const String tenantLogin = '/tenant-auth/login';
   static const String tenantVerifyOtp = '/tenant-auth/verify-otp';
+  static const String linkedTenant = '/tenant-auth/linked-tenant';
   static const String logout = '/auth/logout';
   static const String getMe = '/tenant-auth/me';
   static const String refreshToken = '/auth/refresh';
@@ -76,6 +80,9 @@ class ApiConstants {
   // Settings endpoints
   static const String settings = '/settings';
   static const String settingsLogo = '/settings/logo';
+
+  // Advertisement endpoints
+  static const String ads = '/ads';
 
   // Headers
   static Map<String, String> getHeaders(String? token) {

@@ -188,8 +188,12 @@ class _MyDocumentsPageState extends State<MyDocumentsPage> {
               },
               (updatedUser) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Document uploaded successfully'),
+                  SnackBar(
+                    content: Text(
+                      selectedDocType == 'qatarIdDoc'
+                          ? 'Qatar ID document submitted for Super Admin verification.'
+                          : 'Document uploaded successfully',
+                    ),
                     backgroundColor: Colors.green,
                   ),
                 );

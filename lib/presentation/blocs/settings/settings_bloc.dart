@@ -13,14 +13,6 @@ abstract class SettingsEvent extends Equatable {
   List<Object?> get props => [];
 }
 
-class SettingsThemeChanged extends SettingsEvent {
-  final ThemeMode themeMode;
-  const SettingsThemeChanged(this.themeMode);
-
-  @override
-  List<Object?> get props => [themeMode];
-}
-
 class SettingsLanguageChanged extends SettingsEvent {
   final Locale locale;
   const SettingsLanguageChanged(this.locale);
@@ -66,7 +58,6 @@ class SettingsLoad extends SettingsEvent {}
 
 // State
 class SettingsState extends Equatable {
-  final ThemeMode themeMode;
   final Locale? locale;
   final CountryConfig country;
   final bool pushNotificationsEnabled;
@@ -76,7 +67,6 @@ class SettingsState extends Equatable {
   final bool biometricsEnabled;
 
   const SettingsState({
-    this.themeMode = ThemeMode.light,
     this.locale,
     this.country = CountryConfig.defaultCountry,
     this.pushNotificationsEnabled = true,
@@ -87,7 +77,6 @@ class SettingsState extends Equatable {
   });
 
   SettingsState copyWith({
-    ThemeMode? themeMode,
     Locale? locale,
     CountryConfig? country,
     bool? pushNotificationsEnabled,
@@ -97,7 +86,6 @@ class SettingsState extends Equatable {
     bool? biometricsEnabled,
   }) {
     return SettingsState(
-      themeMode: themeMode ?? this.themeMode,
       locale: locale ?? this.locale,
       country: country ?? this.country,
       pushNotificationsEnabled:
@@ -114,7 +102,6 @@ class SettingsState extends Equatable {
 
   @override
   List<Object?> get props => [
-        themeMode,
         locale,
         country,
         pushNotificationsEnabled,
@@ -128,7 +115,6 @@ class SettingsState extends Equatable {
 // Bloc
 class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   static const String _keyCountryCode = 'selected_country_code';
-  static const String _keyIsDark = 'isDark';
   static const String _keyPushNotif = 'push_notif_enabled';
   static const String _keyEmailNotif = 'email_notif_enabled';
   static const String _keyPaymentReminders = 'payment_reminders_enabled';
@@ -137,7 +123,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
 
   SettingsBloc() : super(const SettingsState()) {
     on<SettingsLoad>(_onLoad);
-    on<SettingsThemeChanged>(_onThemeChanged);
     on<SettingsLanguageChanged>(_onLanguageChanged);
     on<SettingsCountryChanged>(_onCountryChanged);
     on<SettingsNotificationToggle>(_onNotificationToggle);
@@ -151,7 +136,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final locale = savedLocaleCode != null ? Locale(savedLocaleCode) : null;
 
     final prefs = await SharedPreferences.getInstance();
-    final isDark = prefs.getBool(_keyIsDark) ?? false;
     final cachedCountryCode = prefs.getString(_keyCountryCode) ?? 'AE';
     final country = CountryConfig.fromCode(cachedCountryCode);
 
@@ -163,7 +147,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
 
     emit(state.copyWith(
       locale: locale,
-      themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
       country: country,
       pushNotificationsEnabled: pushNotif,
       emailNotificationsEnabled: emailNotif,
@@ -171,13 +154,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       repairUpdatesEnabled: repairUpdates,
       biometricsEnabled: biometrics,
     ));
-  }
-
-  Future<void> _onThemeChanged(
-      SettingsThemeChanged event, Emitter<SettingsState> emit) async {
-    emit(state.copyWith(themeMode: event.themeMode));
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyIsDark, event.themeMode == ThemeMode.dark);
   }
 
   Future<void> _onLanguageChanged(

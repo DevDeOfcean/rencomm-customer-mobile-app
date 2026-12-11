@@ -4,7 +4,8 @@ import '../../core/theme/app_theme.dart';
 
 class PropertyFilterCriteria {
   final String category; // 'All', 'Apartment', 'Villa', 'Studio', 'Office'
-  final bool? vacantOnly; // null = all, true = vacant/available only, false = booked
+  final bool?
+      vacantOnly; // null = all, true = vacant/available only, false = booked
   final RangeValues priceRange;
   final String sortBy; // 'recommended', 'price_asc', 'price_desc', 'name_asc'
 
@@ -197,7 +198,8 @@ class _PropertyFilterModalState extends State<PropertyFilterModal> {
             // Scrollable Filter Options
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -213,10 +215,13 @@ class _PropertyFilterModalState extends State<PropertyFilterModal> {
                         return ChoiceChip(
                           avatar: Icon(
                             cat['icon'] as IconData,
-                            size: 18,
+                            size: 15,
                             color: isSelected ? Colors.white : AppTheme.gray700,
                           ),
                           label: Text(cat['label'] as String),
+                          labelPadding:
+                              const EdgeInsets.symmetric(horizontal: 4),
+                          visualDensity: VisualDensity.compact,
                           selected: isSelected,
                           onSelected: (selected) {
                             setState(() {
@@ -227,13 +232,17 @@ class _PropertyFilterModalState extends State<PropertyFilterModal> {
                           backgroundColor: AppTheme.gray100,
                           labelStyle: GoogleFonts.inter(
                             fontSize: 13,
-                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.normal,
                             color: isSelected ? Colors.white : AppTheme.gray800,
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                             side: BorderSide(
-                              color: isSelected ? AppTheme.primaryBlue : Colors.transparent,
+                              color: isSelected
+                                  ? AppTheme.primaryBlue
+                                  : Colors.transparent,
                             ),
                           ),
                         );
@@ -287,7 +296,8 @@ class _PropertyFilterModalState extends State<PropertyFilterModal> {
                       children: [
                         _buildSectionTitle('Monthly Rent Range'),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color: AppTheme.primaryBlue.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
@@ -327,11 +337,14 @@ class _PropertyFilterModalState extends State<PropertyFilterModal> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text('AED 0',
-                            style: GoogleFonts.inter(fontSize: 12, color: AppTheme.gray500)),
+                            style: GoogleFonts.inter(
+                                fontSize: 12, color: AppTheme.gray500)),
                         Text('AED 15,000',
-                            style: GoogleFonts.inter(fontSize: 12, color: AppTheme.gray500)),
+                            style: GoogleFonts.inter(
+                                fontSize: 12, color: AppTheme.gray500)),
                         Text('AED 30,000+',
-                            style: GoogleFonts.inter(fontSize: 12, color: AppTheme.gray500)),
+                            style: GoogleFonts.inter(
+                                fontSize: 12, color: AppTheme.gray500)),
                       ],
                     ),
                     const SizedBox(height: 24),
@@ -356,13 +369,17 @@ class _PropertyFilterModalState extends State<PropertyFilterModal> {
                           backgroundColor: AppTheme.gray100,
                           labelStyle: GoogleFonts.inter(
                             fontSize: 13,
-                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.normal,
                             color: isSelected ? Colors.white : AppTheme.gray800,
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                             side: BorderSide(
-                              color: isSelected ? AppTheme.primaryBlue : Colors.transparent,
+                              color: isSelected
+                                  ? AppTheme.primaryBlue
+                                  : Colors.transparent,
                             ),
                           ),
                         );
@@ -474,7 +491,8 @@ class _PropertyFilterModalState extends State<PropertyFilterModal> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         decoration: BoxDecoration(
-          color: isSelected ? activeColor.withValues(alpha: 0.1) : AppTheme.gray50,
+          color:
+              isSelected ? activeColor.withValues(alpha: 0.1) : AppTheme.gray50,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected ? activeColor : Colors.grey.shade200,
@@ -503,7 +521,9 @@ class _PropertyFilterModalState extends State<PropertyFilterModal> {
               subtitle,
               style: GoogleFonts.inter(
                 fontSize: 10,
-                color: isSelected ? activeColor.withValues(alpha: 0.8) : AppTheme.gray500,
+                color: isSelected
+                    ? activeColor.withValues(alpha: 0.8)
+                    : AppTheme.gray500,
               ),
               textAlign: TextAlign.center,
             ),

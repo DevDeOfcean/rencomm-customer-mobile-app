@@ -42,9 +42,10 @@ class CustomBottomNavBar extends StatelessWidget {
                   ? Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _buildNavItem(context, Icons.home_work_rounded, 'Properties', 0),
-                        _buildNavItem(context, Icons.question_answer_rounded, 'Enquiries', 1),
-                        _buildNavItem(context, Icons.person_rounded, 'Profile', 2),
+                        _buildNavItem(context, Icons.home_rounded, 'Home', 0),
+                        _buildNavItem(context, Icons.search_rounded, 'Search', 1),
+                        _buildNavItem(context, Icons.question_answer_rounded, 'Enquiries', 2),
+                        _buildNavItem(context, Icons.person_rounded, 'Profile', 3),
                       ],
                     )
                   : Row(

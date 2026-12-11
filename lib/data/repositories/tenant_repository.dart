@@ -17,6 +17,28 @@ class TenantRepository {
 
   TenantRepository(this._apiClient);
 
+  Future<String?> getLinkedTenantId() async {
+    try {
+      final response = await _apiClient.dio.get(
+        '${ApiConstants.baseUrl}${ApiConstants.linkedTenant}',
+      );
+
+      if (response.statusCode == 200 && response.data['success'] == true) {
+        final tenantId = response.data['tenantId'];
+        return tenantId is String && tenantId.isNotEmpty ? tenantId : null;
+      }
+
+      throw ServerFailure(
+        response.data['message'] ?? 'Failed to check tenant status',
+      );
+    } on DioException catch (e) {
+      throw ServerFailure(e.response?.data['message'] ?? 'Network error');
+    } catch (e) {
+      if (e is ServerFailure) rethrow;
+      throw ServerFailure(e.toString());
+    }
+  }
+
   Future<PaginatedResponse<TenantModel>> getTenants({
     int page = 1,
     int limit = 10,

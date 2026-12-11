@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/di/injection_container.dart';
 import '../../core/network/api_client.dart';
 import '../../data/repositories/property_repository.dart';
 import '../widgets/property_enquiry_modal.dart';
+import '../widgets/repair_media_widgets.dart';
+import 'login_page.dart';
 import '../../data/models/dashboard_models.dart';
 
 class PropertyDetailsPage extends StatefulWidget {
@@ -23,13 +27,32 @@ class PropertyDetailsPage extends StatefulWidget {
 class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
   final PageController _pageController = PageController();
   int _currentImageIndex = 0;
+  Timer? _guestMediaAutoSlideTimer;
   late PropertyModel _property;
 
   @override
   void initState() {
     super.initState();
     _property = widget.property;
+    if (widget.isGuest) {
+      _guestMediaAutoSlideTimer = Timer.periodic(
+        const Duration(seconds: 6),
+        (_) => _advanceGuestMedia(),
+      );
+    }
     _fetchFreshProperty();
+  }
+
+  void _advanceGuestMedia() {
+    final mediaCount = _property.images.length;
+    if (!mounted || mediaCount < 2 || !_pageController.hasClients) return;
+
+    final currentPage = _pageController.page?.round() ?? _currentImageIndex;
+    _pageController.animateToPage(
+      (currentPage + 1) % mediaCount,
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeInOut,
+    );
   }
 
   Future<void> _fetchFreshProperty() async {
@@ -48,6 +71,7 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
 
   @override
   void dispose() {
+    _guestMediaAutoSlideTimer?.cancel();
     _pageController.dispose();
     super.dispose();
   }
@@ -87,7 +111,8 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
     );
 
     final universalUrl = Uri.parse('https://wa.me/$cleanPhone?text=$message');
-    final nativeUrl = Uri.parse('whatsapp://send?phone=$cleanPhone&text=$message');
+    final nativeUrl =
+        Uri.parse('whatsapp://send?phone=$cleanPhone&text=$message');
 
     try {
       if (await canLaunchUrl(nativeUrl)) {
@@ -95,11 +120,38 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
       } else if (await canLaunchUrl(universalUrl)) {
         await launchUrl(universalUrl, mode: LaunchMode.externalApplication);
       } else {
-        _showToast('Could not open WhatsApp. Please ensure WhatsApp is installed.');
+        _showToast(
+            'Could not open WhatsApp. Please ensure WhatsApp is installed.');
       }
     } catch (e) {
       _showToast('Error opening WhatsApp: $e');
     }
+  }
+
+  Future<void> _promptGuestLogin() async {
+    final shouldLogin = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Login required'),
+        content: const Text('Please log in to send a property enquiry.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Not now'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Log in'),
+          ),
+        ],
+      ),
+    );
+    if (shouldLogin != true || !mounted) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+    );
   }
 
   void _showToast(String message) {
@@ -113,13 +165,13 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
   }
 
   void _openFullScreenGallery(int initialIndex) {
-    if (widget.property.images.isEmpty) return;
+    if (_property.images.isEmpty) return;
 
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => _FullScreenImageViewer(
-          images: widget.property.images,
+          images: _property.images,
           initialIndex: initialIndex,
           title: widget.property.name,
         ),
@@ -155,23 +207,32 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
                         });
                       },
                       itemBuilder: (context, index) {
+                        final mediaUrl = images[index];
                         return GestureDetector(
                           onTap: () => _openFullScreenGallery(index),
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              Image.network(
-                                images[index],
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return Container(
-                                    color: Colors.grey.shade300,
-                                    child: const Center(
-                                      child: Icon(Icons.broken_image, size: 70, color: Colors.grey),
-                                    ),
-                                  );
-                                },
-                              ),
+                              if (isRepairVideoMedia(mediaUrl))
+                                RepairVideoPlayer(
+                                  key: ValueKey(mediaUrl),
+                                  source: mediaUrl,
+                                  fit: BoxFit.cover,
+                                )
+                              else
+                                Image.network(
+                                  mediaUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return Container(
+                                      color: Colors.grey.shade300,
+                                      child: const Center(
+                                        child: Icon(Icons.broken_image,
+                                            size: 70, color: Colors.grey),
+                                      ),
+                                    );
+                                  },
+                                ),
                               // Subtle bottom gradient for readability
                               Positioned(
                                 bottom: 0,
@@ -211,7 +272,8 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
                       bottom: 16,
                       right: 16,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.65),
                           borderRadius: BorderRadius.circular(16),
@@ -260,7 +322,8 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
               child: CircleAvatar(
                 backgroundColor: Colors.white.withValues(alpha: 0.9),
                 child: IconButton(
-                  icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: Colors.black),
+                  icon: const Icon(Icons.arrow_back_ios_new,
+                      size: 18, color: Colors.black),
                   onPressed: () => Navigator.pop(context),
                 ),
               ),
@@ -274,7 +337,8 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
                     child: IconButton(
                       icon: const Icon(Icons.fullscreen, color: Colors.black),
                       tooltip: 'View Fullscreen',
-                      onPressed: () => _openFullScreenGallery(_currentImageIndex),
+                      onPressed: () =>
+                          _openFullScreenGallery(_currentImageIndex),
                     ),
                   ),
                 ),
@@ -293,27 +357,40 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: property.isAvailable ? Colors.green.shade50 : Colors.red.shade50,
+                          color: property.isAvailable
+                              ? Colors.green.shade50
+                              : Colors.red.shade50,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: property.isAvailable ? Colors.green.shade300 : Colors.red.shade300,
+                            color: property.isAvailable
+                                ? Colors.green.shade300
+                                : Colors.red.shade300,
                           ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              property.isAvailable ? Icons.check_circle : Icons.cancel,
+                              property.isAvailable
+                                  ? Icons.check_circle
+                                  : Icons.cancel,
                               size: 14,
-                              color: property.isAvailable ? Colors.green.shade700 : Colors.red.shade700,
+                              color: property.isAvailable
+                                  ? Colors.green.shade700
+                                  : Colors.red.shade700,
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              property.isAvailable ? 'Available Now' : 'Currently Booked',
+                              property.isAvailable
+                                  ? 'Available Now'
+                                  : 'Currently Booked',
                               style: TextStyle(
-                                color: property.isAvailable ? Colors.green.shade800 : Colors.red.shade800,
+                                color: property.isAvailable
+                                    ? Colors.green.shade800
+                                    : Colors.red.shade800,
                                 fontWeight: FontWeight.w600,
                                 fontSize: 12,
                               ),
@@ -322,9 +399,11 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                          color:
+                              theme.colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -353,16 +432,38 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.location_on_outlined, color: theme.colorScheme.primary, size: 20),
+                      Icon(Icons.location_on_outlined,
+                          color: theme.colorScheme.primary, size: 20),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          property.address?.isNotEmpty == true
-                              ? property.address!
-                              : 'Location details available on enquiry',
+                          property.locationLabel,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: Colors.grey.shade700,
                           ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildPropertyFact(
+                          context,
+                          icon: Icons.apartment_rounded,
+                          label: 'Floors',
+                          value: '${property.floorCount}',
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildPropertyFact(
+                          context,
+                          icon: Icons.meeting_room_outlined,
+                          label: 'Rooms',
+                          value: '${property.roomCount}',
                         ),
                       ),
                     ],
@@ -394,19 +495,16 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: isSelected ? theme.colorScheme.primary : Colors.transparent,
+                                  color: isSelected
+                                      ? theme.colorScheme.primary
+                                      : Colors.transparent,
                                   width: 2.5,
                                 ),
                               ),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
-                                child: Image.network(
-                                  images[index],
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => Container(
-                                    color: Colors.grey.shade200,
-                                    child: const Icon(Icons.broken_image, size: 20),
-                                  ),
+                                child: RepairMediaThumbnail(
+                                  source: images[index],
                                 ),
                               ),
                             ),
@@ -416,115 +514,119 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
                     ),
                   ],
 
-                  const SizedBox(height: 24),
-                  const Divider(),
-                  const SizedBox(height: 20),
-
-                  // Quick Action Buttons (Call / WhatsApp)
-                  Text(
-                    'Direct Inquiry with Manager',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                  if (!widget.isGuest) ...[
+                    const SizedBox(height: 24),
+                    const Divider(),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Direct Enquiry with Manager',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Reach out to our property administrator for instant viewing or queries.',
-                    style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Contact Card with Action Buttons
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.grey.shade200),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Reach out to our property administrator for instant viewing or queries.',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: Colors.grey.shade600),
                     ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 24,
-                              backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.12),
-                              child: Icon(Icons.person, color: theme.colorScheme.primary, size: 26),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    property.managerName?.isNotEmpty == true
-                                        ? property.managerName!
-                                        : 'Property Administrator',
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    property.managerPhone?.isNotEmpty == true
-                                        ? property.managerPhone!
-                                        : 'Contact available via buttons',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Colors.grey.shade600,
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade50,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.grey.shade200),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 24,
+                                backgroundColor: theme.colorScheme.primary
+                                    .withValues(alpha: 0.12),
+                                child: Icon(Icons.person,
+                                    color: theme.colorScheme.primary, size: 26),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      property.managerName?.isNotEmpty == true
+                                          ? property.managerName!
+                                          : 'Property Administrator',
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            // Call Button
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () => _makePhoneCall(
-                                  property.managerPhone ?? '+974 5555 1234',
-                                ),
-                                icon: const Icon(Icons.phone, size: 18),
-                                label: const Text('Call'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF1E88E5),
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  elevation: 0,
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      property.managerPhone?.isNotEmpty == true
+                                          ? property.managerPhone!
+                                          : 'Contact available via buttons',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            // WhatsApp Button
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () => _openWhatsApp(
-                                  property.managerPhone ?? '+974 5555 1234',
-                                  property.name,
-                                ),
-                                icon: const Icon(Icons.chat_bubble_rounded, size: 18),
-                                label: const Text('WhatsApp'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF25D366),
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: () => _makePhoneCall(
+                                    property.managerPhone ?? '+974 5555 1234',
                                   ),
-                                  elevation: 0,
+                                  icon: const Icon(Icons.phone, size: 18),
+                                  label: const Text('Call'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF1E88E5),
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    elevation: 0,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ],
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: () => _openWhatsApp(
+                                    property.managerPhone ?? '+974 5555 1234',
+                                    property.name,
+                                  ),
+                                  icon: const Icon(Icons.chat_bubble_rounded,
+                                      size: 18),
+                                  label: const Text('WhatsApp'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF25D366),
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    elevation: 0,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
 
                   const SizedBox(height: 24),
                   const Divider(),
@@ -540,7 +642,8 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
                   const SizedBox(height: 10),
                   Text(
                     'A well-maintained ${property.type.toLowerCase()} offering modern living standards, convenient connectivity, and comprehensive property management support.',
-                    style: theme.textTheme.bodyLarge?.copyWith(height: 1.5, color: Colors.grey.shade800),
+                    style: theme.textTheme.bodyLarge
+                        ?.copyWith(height: 1.5, color: Colors.grey.shade800),
                   ),
 
                   const SizedBox(height: 24),
@@ -566,15 +669,21 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
                         separatorBuilder: (_, __) => const SizedBox(width: 12),
                         itemBuilder: (context, index) {
                           final room = property.rooms[index];
-                          final isVacant = room.status?.toLowerCase() == 'vacant' || room.status == null;
+                          final isVacant =
+                              room.status?.toLowerCase() == 'vacant' ||
+                                  room.status == null;
                           return Container(
                             width: 130,
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: isVacant ? Colors.blue.shade50 : Colors.grey.shade100,
+                              color: isVacant
+                                  ? Colors.blue.shade50
+                                  : Colors.grey.shade100,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: isVacant ? Colors.blue.shade200 : Colors.grey.shade300,
+                                color: isVacant
+                                    ? Colors.blue.shade200
+                                    : Colors.grey.shade300,
                               ),
                             ),
                             child: Column(
@@ -583,14 +692,19 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
                               children: [
                                 Text(
                                   'Room ${room.number}',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  room.type ?? (isVacant ? 'Vacant' : 'Occupied'),
+                                  room.type ??
+                                      (isVacant ? 'Vacant' : 'Occupied'),
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: isVacant ? Colors.blue.shade800 : Colors.grey.shade700,
+                                    color: isVacant
+                                        ? Colors.blue.shade800
+                                        : Colors.grey.shade700,
                                   ),
                                 ),
                               ],
@@ -652,70 +766,36 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
               // Action buttons take remaining width without overflowing
               Expanded(
                 child: widget.isGuest
-                    ? Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              icon: const Icon(Icons.call_rounded, size: 16),
-                              label: const Flexible(
-                                child: Text(
-                                  'Call Admin',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                side: BorderSide(color: theme.colorScheme.primary),
-                              ),
-                              onPressed: () => _makePhoneCall(
-                                property.managerPhone ?? '+974 5555 1234',
-                              ),
-                            ),
+                    ? ElevatedButton.icon(
+                        onPressed: _promptGuestLogin,
+                        icon: const Icon(Icons.chat_bubble_outline_rounded,
+                            size: 18),
+                        label: const Text(
+                          'Enquire',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: theme.colorScheme.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              icon: const Icon(Icons.chat_bubble_rounded, size: 16),
-                              label: const Flexible(
-                                child: Text(
-                                  'WhatsApp',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF25D366),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                elevation: 0,
-                              ),
-                              onPressed: () => _openWhatsApp(
-                                property.managerPhone ?? '+974 5555 1234',
-                                property.name,
-                              ),
-                            ),
-                          ),
-                        ],
+                          elevation: 0,
+                        ),
                       )
                     : Row(
                         children: [
                           Expanded(
                             child: OutlinedButton(
                               style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: 12, horizontal: 8),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
-                                side: BorderSide(color: theme.colorScheme.primary),
+                                side: BorderSide(
+                                    color: theme.colorScheme.primary),
                               ),
                               onPressed: () {
                                 PropertyEnquiryModal.show(
@@ -743,19 +823,22 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: ElevatedButton.icon(
-                              icon: const Icon(Icons.chat_bubble_rounded, size: 16),
-                              label: const Flexible(
-                                child: Text(
-                                  'WhatsApp',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                              icon: const Icon(Icons.chat_bubble_rounded,
+                                  size: 16),
+                              label: const Text(
+                                'WhatsApp',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF25D366),
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: 12, horizontal: 8),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
@@ -827,7 +910,8 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
                 Expanded(
                   child: Text(
                     'No amenities specifically listed. Contact the property manager for detailed facility information.',
-                    style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                    style:
+                        TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
                   ),
                 ),
               ],
@@ -839,7 +923,8 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
             runSpacing: 10,
             children: amenities.map((amenity) {
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.primary.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(10),
@@ -870,6 +955,50 @@ class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
             }).toList(),
           ),
       ],
+    );
+  }
+
+  Widget _buildPropertyFact(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primary.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: theme.colorScheme.primary.withValues(alpha: 0.12),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: theme.colorScheme.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  label,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.grey.shade700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -974,12 +1103,20 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
           });
         },
         itemBuilder: (context, index) {
+          final mediaUrl = widget.images[index];
+          if (isRepairVideoMedia(mediaUrl)) {
+            return RepairVideoPlayer(
+              key: ValueKey(mediaUrl),
+              source: mediaUrl,
+              fit: BoxFit.cover,
+            );
+          }
           return InteractiveViewer(
             minScale: 0.8,
             maxScale: 3.5,
             child: Center(
               child: Image.network(
-                widget.images[index],
+                mediaUrl,
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => const Icon(
                   Icons.broken_image,

@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -10,10 +13,17 @@ import '../../data/repositories/tenant_repository.dart';
 import '../blocs/auth/auth_bloc.dart';
 import '../blocs/auth/auth_state.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/repair_media_widgets.dart';
 
 class CreateRepairRequestPage extends StatefulWidget {
   final String? initialServiceType;
-  const CreateRepairRequestPage({super.key, this.initialServiceType});
+  final String? tenantId;
+
+  const CreateRepairRequestPage({
+    super.key,
+    this.initialServiceType,
+    this.tenantId,
+  });
 
   @override
   State<CreateRepairRequestPage> createState() =>
@@ -32,6 +42,7 @@ class _CreateRepairRequestPageState extends State<CreateRepairRequestPage> {
 
   final TextEditingController _categoryController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
+  final List<File> _issueMedia = [];
 
   bool _isLoadingProperties = true;
   bool _isSubmitting = false;
@@ -168,9 +179,9 @@ class _CreateRepairRequestPageState extends State<CreateRepairRequestPage> {
   Future<void> _loadProperties() async {
     try {
       final authState = context.read<AuthBloc>().state;
-      String? tenantId;
+      String? tenantId = widget.tenantId;
       if (authState is AuthAuthenticated) {
-        tenantId = authState.user.id;
+        tenantId ??= authState.user.id;
       }
 
       if (tenantId != null) {
@@ -248,8 +259,10 @@ class _CreateRepairRequestPageState extends State<CreateRepairRequestPage> {
         category: _categoryController.text.trim(),
         priority: _selectedPriority,
         propertyId: _selectedPropertyId,
-        roomId: null, // Area label is safely placed in description to avoid foreign-key violations
+        roomId:
+            null, // Area label is safely placed in description to avoid foreign-key violations
         description: fullDesc,
+        images: _issueMedia.isNotEmpty ? List<File>.from(_issueMedia) : null,
       );
 
       if (mounted) {
@@ -273,11 +286,110 @@ class _CreateRepairRequestPageState extends State<CreateRepairRequestPage> {
     }
   }
 
+  Future<void> _pickIssueMedia() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.media,
+        allowMultiple: true,
+      );
+      if (result == null || !mounted) return;
+
+      final picked = result.files
+          .where((file) => file.path != null)
+          .map((file) => File(file.path!))
+          .toList();
+      final remaining = 5 - _issueMedia.length;
+      setState(() => _issueMedia.addAll(picked.take(remaining)));
+      if (picked.length > remaining) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('A maximum of 5 media files is allowed.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to select media: $error')),
+        );
+      }
+    }
+  }
+
+  Widget _buildIssueMediaSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Issue Photos or Videos (Optional)',
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Add up to 5 files so staff can assess the issue before starting work.',
+          style: TextStyle(fontSize: 12, color: Colors.grey),
+        ),
+        const SizedBox(height: 10),
+        if (_issueMedia.isNotEmpty) ...[
+          SizedBox(
+            height: 82,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _issueMedia.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final media = _issueMedia[index];
+                return Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: SizedBox(
+                        width: 82,
+                        height: 82,
+                        child: RepairMediaThumbnail(
+                          source: media.path,
+                          isLocalFile: true,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 3,
+                      right: 3,
+                      child: InkWell(
+                        onTap: () =>
+                            setState(() => _issueMedia.removeAt(index)),
+                        child: const CircleAvatar(
+                          radius: 11,
+                          backgroundColor: Colors.black54,
+                          child:
+                              Icon(Icons.close, size: 14, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        OutlinedButton.icon(
+          onPressed: _issueMedia.length >= 5 ? null : _pickIssueMedia,
+          icon: const Icon(Icons.perm_media_outlined),
+          label: Text(_issueMedia.isEmpty
+              ? 'Select Photos or Videos'
+              : 'Add More Media'),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_serviceType == 'Extras' ? 'Request Extra Service' : 'Report a Repair'),
+        title: Text(_serviceType == 'Extras'
+            ? 'Request Extra Service'
+            : 'Report a Repair'),
         elevation: 0,
       ),
       body: _isLoadingProperties
@@ -304,7 +416,8 @@ class _CreateRepairRequestPageState extends State<CreateRepairRequestPage> {
                               onTap: () => _setServiceType('Repairs'),
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 10),
                                 decoration: BoxDecoration(
                                   color: _serviceType == 'Repairs'
                                       ? Theme.of(context).colorScheme.primary
@@ -332,7 +445,8 @@ class _CreateRepairRequestPageState extends State<CreateRepairRequestPage> {
                               onTap: () => _setServiceType('Extras'),
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 10),
                                 decoration: BoxDecoration(
                                   color: _serviceType == 'Extras'
                                       ? Theme.of(context).colorScheme.primary
@@ -433,7 +547,9 @@ class _CreateRepairRequestPageState extends State<CreateRepairRequestPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                _serviceType == 'Extras' ? 'Service Category *' : 'Department *',
+                                _serviceType == 'Extras'
+                                    ? 'Service Category *'
+                                    : 'Department *',
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w600, fontSize: 14),
                               ),
@@ -511,9 +627,11 @@ class _CreateRepairRequestPageState extends State<CreateRepairRequestPage> {
 
                     // Category / Issue summary
                     Text(
-                      _serviceType == 'Extras' ? 'Service Required *' : 'Issue Title / Summary *',
-                      style:
-                          const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                      _serviceType == 'Extras'
+                          ? 'Service Required *'
+                          : 'Issue Title / Summary *',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w600, fontSize: 14),
                     ),
                     const SizedBox(height: 6),
                     TextFormField(
@@ -546,8 +664,8 @@ class _CreateRepairRequestPageState extends State<CreateRepairRequestPage> {
                       _serviceType == 'Extras'
                           ? 'Special Instructions / Notes'
                           : 'Detailed Notes / Description',
-                      style:
-                          const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w600, fontSize: 14),
                     ),
                     const SizedBox(height: 6),
                     TextFormField(
@@ -563,6 +681,8 @@ class _CreateRepairRequestPageState extends State<CreateRepairRequestPage> {
                         contentPadding: const EdgeInsets.all(14),
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    _buildIssueMediaSection(),
                     const SizedBox(height: 32),
 
                     // Submit Button

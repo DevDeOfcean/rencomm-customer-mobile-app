@@ -9,6 +9,7 @@ import '../../core/di/injection_container.dart';
 import '../../core/network/api_client.dart';
 import '../../data/models/repair_request_model.dart';
 import '../../data/repositories/repair_repository.dart';
+import '../widgets/repair_media_widgets.dart';
 
 class RepairRequestDetailsPage extends StatefulWidget {
   final RepairRequestModel repair;
@@ -31,14 +32,17 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
   }
 
   String _formatImageUrl(String url) {
-    if (url.startsWith('data:image') || url.startsWith('http://') || url.startsWith('https://')) {
+    if (url.startsWith('data:image') ||
+        url.startsWith('http://') ||
+        url.startsWith('https://')) {
       return url;
     }
     final cleanBase = ApiConstants.baseUrl.replaceAll('/api', '');
     return '$cleanBase${url.startsWith('/') ? '' : '/'}$url';
   }
 
-  Widget _buildImage(String url, {double? width, double? height, BoxFit fit = BoxFit.cover}) {
+  Widget _buildImage(String url,
+      {double? width, double? height, BoxFit fit = BoxFit.cover}) {
     if (url.startsWith('data:image')) {
       try {
         final base64Data = url.split(',').last;
@@ -85,6 +89,21 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
     );
   }
 
+  Widget _buildMediaThumbnail(
+    String url, {
+    required double width,
+    required double height,
+  }) {
+    if (isRepairVideoMedia(url)) {
+      return SizedBox(
+        width: width,
+        height: height,
+        child: RepairMediaThumbnail(source: _formatImageUrl(url)),
+      );
+    }
+    return _buildImage(url, width: width, height: height);
+  }
+
   void _openFullScreenImage(BuildContext context, String imageUrl) {
     Navigator.push(
       context,
@@ -97,17 +116,25 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
             elevation: 0,
           ),
           body: Center(
-            child: InteractiveViewer(
-              child: imageUrl.startsWith('data:image')
-                  ? Image.memory(base64Decode(imageUrl.split(',').last))
-                  : CachedNetworkImage(
-                      imageUrl: _formatImageUrl(imageUrl),
-                      placeholder: (context, url) =>
-                          const Center(child: CircularProgressIndicator(color: Colors.white)),
-                      errorWidget: (context, url, error) =>
-                          const Icon(Icons.broken_image, color: Colors.white, size: 48),
-                    ),
-            ),
+            child: isRepairVideoMedia(imageUrl)
+                ? RepairVideoPlayer(source: _formatImageUrl(imageUrl))
+                : InteractiveViewer(
+                    child: imageUrl.startsWith('data:image')
+                        ? Image.memory(base64Decode(imageUrl.split(',').last))
+                        : CachedNetworkImage(
+                            imageUrl: _formatImageUrl(imageUrl),
+                            placeholder: (context, url) => const Center(
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                              ),
+                            ),
+                            errorWidget: (context, url, error) => const Icon(
+                              Icons.broken_image,
+                              color: Colors.white,
+                              size: 48,
+                            ),
+                          ),
+                  ),
           ),
         ),
       ),
@@ -120,8 +147,11 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
         return Colors.green;
       case 'in progress':
         return Colors.blue;
+      case 'reopened':
+        return Colors.teal;
       case 'rejected':
       case 'cancelled':
+      case 'timed out':
         return Colors.red;
       case 'pending':
       default:
@@ -133,6 +163,7 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
     switch (priority.toLowerCase()) {
       case 'emergency':
       case 'high':
+      case 'critical':
         return Colors.red;
       case 'medium':
         return Colors.orange;
@@ -147,19 +178,32 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
     final cat = category.toLowerCase();
 
     // Extra Services
-    if (dept.contains('clean') || cat.contains('clean') || dept.contains('housekeeping')) {
+    if (dept.contains('clean') ||
+        cat.contains('clean') ||
+        dept.contains('housekeeping')) {
       return Icons.cleaning_services_outlined;
     }
-    if (dept.contains('laundry') || cat.contains('laundry') || cat.contains('iron') || cat.contains('wash')) {
+    if (dept.contains('laundry') ||
+        cat.contains('laundry') ||
+        cat.contains('iron') ||
+        cat.contains('wash')) {
       return Icons.local_laundry_service_outlined;
     }
-    if (dept.contains('pest') || cat.contains('pest') || cat.contains('insect') || cat.contains('rodent')) {
+    if (dept.contains('pest') ||
+        cat.contains('pest') ||
+        cat.contains('insect') ||
+        cat.contains('rodent')) {
       return Icons.pest_control_outlined;
     }
-    if (dept.contains('waste') || cat.contains('waste') || cat.contains('trash') || cat.contains('garbage')) {
+    if (dept.contains('waste') ||
+        cat.contains('waste') ||
+        cat.contains('trash') ||
+        cat.contains('garbage')) {
       return Icons.delete_outline_rounded;
     }
-    if (dept.contains('gas') || cat.contains('gas') || cat.contains('cylinder')) {
+    if (dept.contains('gas') ||
+        cat.contains('gas') ||
+        cat.contains('cylinder')) {
       return Icons.local_fire_department_outlined;
     }
     if (dept.contains('car') || cat.contains('vehicle')) {
@@ -172,10 +216,14 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
     if (dept.contains('hvac') || dept.contains('ac') || dept.contains('air')) {
       return Icons.ac_unit_rounded;
     }
-    if (dept.contains('carpent') || dept.contains('door') || dept.contains('lock') || dept.contains('window')) {
+    if (dept.contains('carpent') ||
+        dept.contains('door') ||
+        dept.contains('lock') ||
+        dept.contains('window')) {
       return Icons.carpenter_rounded;
     }
-    if (dept.contains('paint') || dept.contains('wall')) return Icons.format_paint_rounded;
+    if (dept.contains('paint') || dept.contains('wall'))
+      return Icons.format_paint_rounded;
     if (dept.contains('appliance')) return Icons.kitchen_rounded;
     return Icons.build_rounded;
   }
@@ -193,7 +241,8 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Cancel ${_repair.isExtraService ? 'Extra Service' : 'Repair'} Request'),
+        title: Text(
+            'Cancel ${_repair.isExtraService ? 'Extra Service' : 'Repair'} Request'),
         content: const Text(
           'Are you sure you want to cancel this request? You cannot undo this action.',
         ),
@@ -285,8 +334,8 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
                 Row(
                   children: [
                     Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
                         color: _repair.isExtraService
                             ? Colors.purple.shade50
@@ -313,13 +362,13 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
                         color: statusColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
-                        border:
-                            Border.all(color: statusColor.withValues(alpha: 0.3)),
+                        border: Border.all(
+                            color: statusColor.withValues(alpha: 0.3)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -590,7 +639,7 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
                   if (_repair.images.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     Text(
-                      'My Reported Photos (${_repair.images.length}):',
+                      'My Reported Media (${_repair.images.length}):',
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
@@ -610,17 +659,10 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
                             onTap: () => _openFullScreenImage(context, imgUrl),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(10),
-                              child: CachedNetworkImage(
-                                imageUrl: _formatImageUrl(imgUrl),
+                              child: _buildMediaThumbnail(
+                                imgUrl,
                                 width: 85,
                                 height: 85,
-                                fit: BoxFit.cover,
-                                errorWidget: (_, __, ___) => Container(
-                                  width: 85,
-                                  height: 85,
-                                  color: Colors.grey[200],
-                                  child: const Icon(Icons.broken_image, color: Colors.grey),
-                                ),
                               ),
                             ),
                           );
@@ -636,7 +678,8 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
             // Proof of Resolution Section (When Resolved or proof images present)
             if (_repair.status.toLowerCase() == 'resolved' ||
                 _repair.completionImages.isNotEmpty ||
-                (_repair.completionNotes != null && _repair.completionNotes!.isNotEmpty)) ...[
+                (_repair.completionNotes != null &&
+                    _repair.completionNotes!.isNotEmpty)) ...[
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
@@ -706,13 +749,16 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
                       const SizedBox(height: 4),
                       Text(
                         _repair.completionNotes!,
-                        style: const TextStyle(fontSize: 13, color: Color(0xFF14532D), height: 1.4),
+                        style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF14532D),
+                            height: 1.4),
                       ),
                     ],
                     if (_repair.completionImages.isNotEmpty) ...[
                       const SizedBox(height: 16),
                       Text(
-                        'Proof of Resolution Photos (${_repair.completionImages.length}):',
+                        'Proof of Resolution Media (${_repair.completionImages.length}):',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
@@ -721,8 +767,9 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Tap photo to zoom and inspect the completed repair work.',
-                        style: TextStyle(fontSize: 12, color: Color(0xFF15803D)),
+                        'Tap media to view the completed repair work.',
+                        style:
+                            TextStyle(fontSize: 12, color: Color(0xFF15803D)),
                       ),
                       const SizedBox(height: 10),
                       SizedBox(
@@ -730,19 +777,27 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: _repair.completionImages.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 10),
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(width: 10),
                           itemBuilder: (context, idx) {
                             final imgUrl = _repair.completionImages[idx];
                             return GestureDetector(
-                              onTap: () => _openFullScreenImage(context, imgUrl),
+                              onTap: () =>
+                                  _openFullScreenImage(context, imgUrl),
                               child: Container(
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0xFF4ADE80), width: 1.5),
+                                  border: Border.all(
+                                      color: const Color(0xFF4ADE80),
+                                      width: 1.5),
                                 ),
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(10),
-                                  child: _buildImage(imgUrl, width: 95, height: 95),
+                                  child: _buildMediaThumbnail(
+                                    imgUrl,
+                                    width: 95,
+                                    height: 95,
+                                  ),
                                 ),
                               ),
                             );
@@ -758,7 +813,8 @@ class _RepairRequestDetailsPageState extends State<RepairRequestDetailsPage> {
             const SizedBox(height: 12),
 
             // Cancel Button (Only if Pending)
-            if (_repair.status.toLowerCase() == 'pending') ...[
+            if (_repair.status.toLowerCase() == 'pending' ||
+                _repair.status.toLowerCase() == 'timed out') ...[
               SizedBox(
                 width: double.infinity,
                 height: 48,

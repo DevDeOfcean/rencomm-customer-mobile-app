@@ -13,7 +13,9 @@ import '../blocs/auth/auth_bloc.dart';
 import '../blocs/auth/auth_state.dart';
 
 class FamilyMembersPage extends StatefulWidget {
-  const FamilyMembersPage({super.key});
+  final String? tenantId;
+
+  const FamilyMembersPage({super.key, this.tenantId});
 
   @override
   State<FamilyMembersPage> createState() => _FamilyMembersPageState();
@@ -34,7 +36,7 @@ class _FamilyMembersPageState extends State<FamilyMembersPage> {
   Future<void> _fetchFamilyMembers() async {
     final authState = context.read<AuthBloc>().state;
     if (authState is AuthAuthenticated) {
-      _tenantId = authState.user.id;
+      _tenantId = widget.tenantId ?? authState.user.id;
     }
 
     if (_tenantId == null || _tenantId!.isEmpty) {

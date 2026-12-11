@@ -49,6 +49,9 @@ class PropertyModel {
   final String name;
   final String type;
   final String? address;
+  final String? city;
+  final String? state;
+  final String? country;
   final List<String> images;
   final List<String> amenities;
   final String? managerName;
@@ -56,6 +59,8 @@ class PropertyModel {
   final String? managerEmail;
   final bool isAvailable;
   final List<RoomInfo> rooms;
+  final int floorCount;
+  final int roomCount;
   final double? minRent;
   final double? maxRent;
   final String? displayPrice;
@@ -65,6 +70,9 @@ class PropertyModel {
     required this.name,
     required this.type,
     this.address,
+    this.city,
+    this.state,
+    this.country,
     required this.images,
     this.amenities = const [],
     this.managerName,
@@ -72,6 +80,8 @@ class PropertyModel {
     this.managerEmail,
     this.isAvailable = true,
     this.rooms = const [],
+    this.floorCount = 0,
+    this.roomCount = 0,
     this.minRent,
     this.maxRent,
     this.displayPrice,
@@ -100,36 +110,82 @@ class PropertyModel {
     return 'AED 2,500';
   }
 
+  String get locationLabel {
+    final fullAddress = address?.trim();
+    if (fullAddress != null && fullAddress.isNotEmpty) return fullAddress;
+
+    final locality = [city, state, country]
+        .whereType<String>()
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toSet()
+        .join(', ');
+    return locality.isNotEmpty
+        ? locality
+        : 'Location details available on enquiry';
+  }
+
   factory PropertyModel.fromJson(Map<String, dynamic> json) {
+    final floors = json['floors'] as List? ?? [];
+    final rooms = json['rooms'] as List? ?? [];
+    final nestedRoomCount = floors.fold<int>(0, (count, floor) {
+      if (floor is! Map) return count;
+      return count + ((floor['rooms'] as List?)?.length ?? 0);
+    });
     return PropertyModel(
       id: json['id'] ?? '',
       name: json['name'] ?? '',
       type: json['type'] ?? '',
       address: json['address'],
+      city: json['city']?.toString(),
+      state: json['state']?.toString(),
+      country: json['country']?.toString(),
       images: (json['images'] as List? ?? []).map((e) {
         final url = e.toString();
         if (url.startsWith('http')) return url;
         if (url.startsWith('/')) return '${ApiConstants.serverUrl}$url';
         return '${ApiConstants.serverUrl}/$url';
       }).toList(),
-      amenities: (json['amenities'] as List? ?? [])
-          .map((e) => e.toString())
-          .toList(),
+      amenities:
+          (json['amenities'] as List? ?? []).map((e) => e.toString()).toList(),
       managerName: json['managerName'],
       managerPhone: json['managerPhone'],
       managerEmail: json['managerEmail'],
       isAvailable: json['isAvailable'] ?? true,
-      rooms: (json['rooms'] as List? ?? [])
-          .map((r) => RoomInfo.fromJson(r))
-          .toList(),
-      minRent: json['minRent'] != null
-          ? (json['minRent'] as num).toDouble()
-          : null,
-      maxRent: json['maxRent'] != null
-          ? (json['maxRent'] as num).toDouble()
-          : null,
+      rooms: rooms.map((r) => RoomInfo.fromJson(r)).toList(),
+      floorCount: (json['floorCount'] as num?)?.toInt() ?? floors.length,
+      roomCount: (json['roomCount'] as num?)?.toInt() ??
+          (rooms.isNotEmpty ? rooms.length : nestedRoomCount),
+      minRent:
+          json['minRent'] != null ? (json['minRent'] as num).toDouble() : null,
+      maxRent:
+          json['maxRent'] != null ? (json['maxRent'] as num).toDouble() : null,
       displayPrice: json['displayPrice'],
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'type': type,
+      'address': address,
+      'city': city,
+      'state': state,
+      'country': country,
+      'images': images,
+      'amenities': amenities,
+      'managerName': managerName,
+      'managerPhone': managerPhone,
+      'managerEmail': managerEmail,
+      'isAvailable': isAvailable,
+      'rooms': rooms.map((r) => r.toJson()).toList(),
+      'floorCount': floorCount,
+      'roomCount': roomCount,
+      'minRent': minRent,
+      'maxRent': maxRent,
+      'displayPrice': displayPrice,
+    };
   }
 }
 
@@ -163,5 +219,16 @@ class RoomInfo {
           ? (json['defaultDeposit'] as num).toDouble()
           : null,
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'number': number,
+      'type': type,
+      'status': status,
+      'defaultRent': defaultRent,
+      'defaultDeposit': defaultDeposit,
+    };
   }
 }

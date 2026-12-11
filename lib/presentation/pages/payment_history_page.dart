@@ -16,7 +16,9 @@ import '../blocs/auth/auth_state.dart';
 import '../widgets/make_payment_modal.dart';
 
 class PaymentHistoryPage extends StatefulWidget {
-  const PaymentHistoryPage({super.key});
+  final String? tenantId;
+
+  const PaymentHistoryPage({super.key, this.tenantId});
 
   @override
   State<PaymentHistoryPage> createState() => _PaymentHistoryPageState();
@@ -46,9 +48,10 @@ class _PaymentHistoryPageState extends State<PaymentHistoryPage> {
     super.initState();
     _tenantRepository = TenantRepository(getIt<ApiClient>());
 
+    _tenantId = widget.tenantId;
     final authState = context.read<AuthBloc>().state;
     if (authState is AuthAuthenticated) {
-      _tenantId = authState.user.id;
+      _tenantId ??= authState.user.id;
     }
 
     _loadData();
@@ -58,7 +61,7 @@ class _PaymentHistoryPageState extends State<PaymentHistoryPage> {
     if (_tenantId == null || _tenantId!.isEmpty) {
       final authState = context.read<AuthBloc>().state;
       if (authState is AuthAuthenticated) {
-        _tenantId = authState.user.id;
+        _tenantId = widget.tenantId ?? authState.user.id;
       }
     }
 

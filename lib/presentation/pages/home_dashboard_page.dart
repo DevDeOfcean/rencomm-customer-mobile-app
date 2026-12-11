@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../widgets/property_card.dart';
 import '../widgets/category_chip.dart';
+import '../widgets/ad_banner_carousel.dart';
 import '../blocs/auth/auth_bloc.dart';
 import '../blocs/auth/auth_state.dart';
 import '../blocs/dashboard/dashboard_bloc.dart';
@@ -10,8 +11,8 @@ import '../blocs/dashboard/dashboard_event.dart';
 import '../blocs/dashboard/dashboard_state.dart';
 import '../blocs/notification/notification_bloc.dart';
 import '../../core/routes/app_routes.dart';
+import '../../core/services/wishlist_service.dart';
 import '../../core/theme/app_theme.dart';
-import '../widgets/property_enquiry_modal.dart';
 import 'property_search_page.dart';
 
 class HomeDashboardPage extends StatefulWidget {
@@ -25,6 +26,7 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
   @override
   void initState() {
     super.initState();
+    WishlistService.instance.ensureLoaded();
     context.read<DashboardBloc>().add(const LoadDashboardData());
   }
 
@@ -42,10 +44,14 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const AdBannerCarousel(adType: 'customer'),
+                const SizedBox(height: 16),
                 // Header & Location
                 BlocBuilder<AuthBloc, AuthState>(
                   builder: (context, state) {
-                    final rawName = (state is AuthAuthenticated) ? state.user.name.trim() : '';
+                    final rawName = (state is AuthAuthenticated)
+                        ? state.user.name.trim()
+                        : '';
                     final String firstName;
                     if (rawName.isNotEmpty) {
                       final first = rawName.split(' ')[0];
@@ -84,16 +90,22 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                           children: [
                             BlocBuilder<NotificationBloc, NotificationState>(
                               builder: (context, notifState) {
-                                final unreadCount = notifState is NotificationLoaded ? notifState.unreadCount : 0;
+                                final unreadCount =
+                                    notifState is NotificationLoaded
+                                        ? notifState.unreadCount
+                                        : 0;
                                 return Stack(
                                   clipBehavior: Clip.none,
                                   children: [
                                     IconButton(
-                                      icon: const Icon(Icons.notifications_outlined, size: 26),
+                                      icon: const Icon(
+                                          Icons.notifications_outlined,
+                                          size: 26),
                                       color: AppTheme.gray800,
                                       tooltip: 'Notifications',
                                       onPressed: () {
-                                        Navigator.pushNamed(context, AppRoutes.notifications);
+                                        Navigator.pushNamed(
+                                            context, AppRoutes.notifications);
                                       },
                                     ),
                                     if (unreadCount > 0)
@@ -111,7 +123,9 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                                             minHeight: 16,
                                           ),
                                           child: Text(
-                                            unreadCount > 9 ? '9+' : '$unreadCount',
+                                            unreadCount > 9
+                                                ? '9+'
+                                                : '$unreadCount',
                                             style: const TextStyle(
                                               color: Colors.white,
                                               fontSize: 9,
@@ -168,19 +182,23 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                         child: TextField(
                           enabled: false,
                           decoration: InputDecoration(
-                            hintText: 'Search properties, locations...',
-                            prefixIcon: const Icon(Icons.search),
+                            hintText: 'Search by property name, area...',
+                            prefixIcon: const Icon(Icons.search, size: 20),
                             filled: true,
-                            fillColor: Colors.grey.shade100,
+                            fillColor: Colors.white,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
                             disabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(color: Colors.grey.shade300),
                             ),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 10),
                     InkWell(
                       onTap: () {
                         Navigator.push(
@@ -192,25 +210,32 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                       },
                       borderRadius: BorderRadius.circular(12),
                       child: Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary,
+                          color: Colors.blue.shade50,
                           borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.blue.shade100),
                         ),
-                        child: const Icon(Icons.tune, color: Colors.white),
+                        child: const Icon(
+                          Icons.tune,
+                          color: Colors.blue,
+                          size: 20,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 24),
-                
+
                 // Dashboard Bloc Builder
                 BlocBuilder<DashboardBloc, DashboardState>(
                   builder: (context, state) {
                     if (state is DashboardLoading) {
                       return const Center(child: CircularProgressIndicator());
                     } else if (state is DashboardError) {
-                      return Center(child: Text(state.message, style: const TextStyle(color: Colors.red)));
+                      return Center(
+                          child: Text(state.message,
+                              style: const TextStyle(color: Colors.red)));
                     } else if (state is DashboardLoaded) {
                       final data = state.data;
                       return Column(
@@ -219,24 +244,49 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                           // Stats
                           Row(
                             children: [
-                              _buildStatCard(context, '${data.stats.activeLeases}', 'Active Lease', Icons.home_rounded, Colors.green, onTap: () async {
-                                await Navigator.pushNamed(context, AppRoutes.myLeases);
+                              _buildStatCard(
+                                  context,
+                                  '${data.stats.activeLeases}',
+                                  'Active Lease',
+                                  Icons.home_rounded,
+                                  Colors.green, onTap: () async {
+                                await Navigator.pushNamed(
+                                    context, AppRoutes.myLeases);
                                 if (context.mounted) {
-                                  context.read<DashboardBloc>().add(const LoadDashboardData());
+                                  context
+                                      .read<DashboardBloc>()
+                                      .add(const LoadDashboardData());
                                 }
                               }),
                               const SizedBox(width: 16),
-                              _buildStatCard(context, '${data.stats.pendingRepairs}', 'Services', Icons.home_repair_service_rounded, Colors.orange, onTap: () async {
-                                await Navigator.pushNamed(context, AppRoutes.repairRequests);
+                              _buildStatCard(
+                                  context,
+                                  '${data.stats.pendingRepairs}',
+                                  'Services',
+                                  Icons.home_repair_service_rounded,
+                                  Colors.orange, onTap: () async {
+                                await Navigator.pushNamed(
+                                    context, AppRoutes.repairRequests);
                                 if (context.mounted) {
-                                  context.read<DashboardBloc>().add(const LoadDashboardData());
+                                  context
+                                      .read<DashboardBloc>()
+                                      .add(const LoadDashboardData());
                                 }
                               }),
                               const SizedBox(width: 16),
-                              _buildStatCard(context, '${data.stats.documentsCount}', 'Documents', Icons.description_rounded, Theme.of(context).colorScheme.primary, onTap: () async {
-                                await Navigator.pushNamed(context, AppRoutes.documents);
+                              _buildStatCard(
+                                  context,
+                                  '${data.stats.documentsCount}',
+                                  'Documents',
+                                  Icons.description_rounded,
+                                  Theme.of(context).colorScheme.primary,
+                                  onTap: () async {
+                                await Navigator.pushNamed(
+                                    context, AppRoutes.documents);
                                 if (context.mounted) {
-                                  context.read<DashboardBloc>().add(const LoadDashboardData());
+                                  context
+                                      .read<DashboardBloc>()
+                                      .add(const LoadDashboardData());
                                 }
                               }),
                             ],
@@ -263,7 +313,9 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (_) => const PropertySearchPage(initialCategory: 'Apartment'),
+                                        builder: (_) =>
+                                            const PropertySearchPage(
+                                                initialCategory: 'Apartment'),
                                       ),
                                     );
                                   },
@@ -276,7 +328,9 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (_) => const PropertySearchPage(initialCategory: 'Villa'),
+                                        builder: (_) =>
+                                            const PropertySearchPage(
+                                                initialCategory: 'Villa'),
                                       ),
                                     );
                                   },
@@ -289,7 +343,9 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (_) => const PropertySearchPage(initialCategory: 'Studio'),
+                                        builder: (_) =>
+                                            const PropertySearchPage(
+                                                initialCategory: 'Studio'),
                                       ),
                                     );
                                   },
@@ -302,7 +358,9 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (_) => const PropertySearchPage(initialCategory: 'Office'),
+                                        builder: (_) =>
+                                            const PropertySearchPage(
+                                                initialCategory: 'Office'),
                                       ),
                                     );
                                   },
@@ -317,13 +375,16 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text('Featured Properties', style: Theme.of(context).textTheme.titleLarge),
+                                Text('Featured Properties',
+                                    style:
+                                        Theme.of(context).textTheme.titleLarge),
                                 TextButton(
                                   onPressed: () {
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (_) => const PropertySearchPage(),
+                                        builder: (_) =>
+                                            const PropertySearchPage(),
                                       ),
                                     );
                                   },
@@ -334,42 +395,48 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                             const SizedBox(height: 16),
                             ...data.featuredProperties.map((prop) => Padding(
                                   padding: const EdgeInsets.only(bottom: 16.0),
-                                  child: PropertyCard(
-                                    imageUrl: prop.images.isNotEmpty ? prop.images[0] : 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267',
-                                    name: prop.name,
-                                    location: prop.address ?? 'Dubai',
-                                    price: prop.priceLabel,
-                                    rating: 4.8,
-                                    isAvailable: true,
-                                    onEnquire: () {
-                                      PropertyEnquiryModal.show(
-                                        context,
-                                        propertyId: prop.id,
-                                        propertyName: prop.name,
-                                        propertyLocation: prop.address,
-                                        propertyImage: prop.images.isNotEmpty ? prop.images[0] : null,
-                                      );
-                                    },
-                                    onTap: () {
-                                      Navigator.pushNamed(context, '/property-details', arguments: prop);
-                                    },
+                                  child: ListenableBuilder(
+                                    listenable: WishlistService.instance,
+                                    builder: (context, _) => PropertyCard(
+                                      imageUrl: prop.images.isNotEmpty
+                                          ? prop.images[0]
+                                          : 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267',
+                                      name: prop.name,
+                                      location: prop.address ?? 'Dubai',
+                                      price: prop.priceLabel,
+                                      rating: 4.8,
+                                      isAvailable: true,
+                                      floorCount: prop.floorCount,
+                                      roomCount: prop.roomCount,
+                                      showWishlistButton: true,
+                                      isWishlisted: WishlistService.instance.isWishlisted(prop.id),
+                                      onWishlistToggle: () => WishlistService.instance.toggle(prop),
+                                      onTap: () {
+                                        Navigator.pushNamed(
+                                            context, '/property-details',
+                                            arguments: prop);
+                                      },
+                                    ),
                                   ),
                                 )),
                             const SizedBox(height: 16),
                           ],
-                          
+
                           // Nearby Properties
                           if (data.nearbyProperties.isNotEmpty) ...[
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text('Nearby Properties', style: Theme.of(context).textTheme.titleLarge),
+                                Text('Nearby Properties',
+                                    style:
+                                        Theme.of(context).textTheme.titleLarge),
                                 TextButton(
                                   onPressed: () {
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (_) => const PropertySearchPage(),
+                                        builder: (_) =>
+                                            const PropertySearchPage(),
                                       ),
                                     );
                                   },
@@ -380,25 +447,28 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
                             const SizedBox(height: 16),
                             ...data.nearbyProperties.map((prop) => Padding(
                                   padding: const EdgeInsets.only(bottom: 16.0),
-                                  child: PropertyCard(
-                                    imageUrl: prop.images.isNotEmpty ? prop.images[0] : 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750',
-                                    name: prop.name,
-                                    location: prop.address ?? 'Dubai',
-                                    price: prop.priceLabel,
-                                    rating: 4.9,
-                                    isAvailable: true,
-                                    onEnquire: () {
-                                      PropertyEnquiryModal.show(
-                                        context,
-                                        propertyId: prop.id,
-                                        propertyName: prop.name,
-                                        propertyLocation: prop.address,
-                                        propertyImage: prop.images.isNotEmpty ? prop.images[0] : null,
-                                      );
-                                    },
-                                    onTap: () {
-                                      Navigator.pushNamed(context, '/property-details', arguments: prop);
-                                    },
+                                  child: ListenableBuilder(
+                                    listenable: WishlistService.instance,
+                                    builder: (context, _) => PropertyCard(
+                                      imageUrl: prop.images.isNotEmpty
+                                          ? prop.images[0]
+                                          : 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750',
+                                      name: prop.name,
+                                      location: prop.address ?? 'Dubai',
+                                      price: prop.priceLabel,
+                                      rating: 4.9,
+                                      isAvailable: true,
+                                      floorCount: prop.floorCount,
+                                      roomCount: prop.roomCount,
+                                      showWishlistButton: true,
+                                      isWishlisted: WishlistService.instance.isWishlisted(prop.id),
+                                      onWishlistToggle: () => WishlistService.instance.toggle(prop),
+                                      onTap: () {
+                                        Navigator.pushNamed(
+                                            context, '/property-details',
+                                            arguments: prop);
+                                      },
+                                    ),
                                   ),
                                 )),
                           ],
@@ -416,7 +486,9 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
     );
   }
 
-  Widget _buildStatCard(BuildContext context, String count, String label, IconData icon, Color color, {VoidCallback? onTap}) {
+  Widget _buildStatCard(BuildContext context, String count, String label,
+      IconData icon, Color color,
+      {VoidCallback? onTap}) {
     return Expanded(
       child: GestureDetector(
         onTap: onTap,
@@ -436,23 +508,23 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
           ),
           child: Column(
             children: [
-            Icon(icon, color: color, size: 28),
-            const SizedBox(height: 8),
-            Text(
-              count,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
+              Icon(icon, color: color, size: 28),
+              const SizedBox(height: 8),
+              Text(
+                count,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall,
-              textAlign: TextAlign.center,
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodySmall,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }

@@ -9,7 +9,9 @@ import 'create_repair_request_page.dart';
 import 'repair_request_details_page.dart';
 
 class RepairRequestListPage extends StatefulWidget {
-  const RepairRequestListPage({super.key});
+  final String? tenantId;
+
+  const RepairRequestListPage({super.key, this.tenantId});
 
   @override
   State<RepairRequestListPage> createState() => _RepairRequestListPageState();
@@ -28,6 +30,8 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
   final List<String> _filterOptions = [
     'All',
     'Pending',
+    'Reopened',
+    'Timed Out',
     'In Progress',
     'Resolved',
     'Rejected',
@@ -58,7 +62,7 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
 
     try {
       final repo = RepairRepository(getIt<ApiClient>());
-      final list = await repo.getRepairs();
+      final list = await repo.getRepairs(tenantId: widget.tenantId);
       if (mounted) {
         setState(() {
           _repairs
@@ -82,7 +86,9 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
 
   List<RepairRequestModel> get _allRepairsForTab {
     final isExtrasTab = _tabController.index == 1;
-    return _repairs.where((r) => isExtrasTab ? r.isExtraService : !r.isExtraService).toList();
+    return _repairs
+        .where((r) => isExtrasTab ? r.isExtraService : !r.isExtraService)
+        .toList();
   }
 
   List<RepairRequestModel> get _filteredRepairs {
@@ -110,8 +116,11 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
         return Colors.green;
       case 'in progress':
         return Colors.blue;
+      case 'reopened':
+        return Colors.teal;
       case 'rejected':
       case 'cancelled':
+      case 'timed out':
         return Colors.red;
       case 'pending':
       default:
@@ -123,6 +132,7 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
     switch (priority.toLowerCase()) {
       case 'emergency':
       case 'high':
+      case 'critical':
         return Colors.red;
       case 'medium':
         return Colors.orange;
@@ -137,19 +147,32 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
     final cat = category.toLowerCase();
 
     // Extra Services
-    if (dept.contains('clean') || cat.contains('clean') || dept.contains('housekeeping')) {
+    if (dept.contains('clean') ||
+        cat.contains('clean') ||
+        dept.contains('housekeeping')) {
       return Icons.cleaning_services_outlined;
     }
-    if (dept.contains('laundry') || cat.contains('laundry') || cat.contains('iron') || cat.contains('wash')) {
+    if (dept.contains('laundry') ||
+        cat.contains('laundry') ||
+        cat.contains('iron') ||
+        cat.contains('wash')) {
       return Icons.local_laundry_service_outlined;
     }
-    if (dept.contains('pest') || cat.contains('pest') || cat.contains('insect') || cat.contains('rodent')) {
+    if (dept.contains('pest') ||
+        cat.contains('pest') ||
+        cat.contains('insect') ||
+        cat.contains('rodent')) {
       return Icons.pest_control_outlined;
     }
-    if (dept.contains('waste') || cat.contains('waste') || cat.contains('trash') || cat.contains('garbage')) {
+    if (dept.contains('waste') ||
+        cat.contains('waste') ||
+        cat.contains('trash') ||
+        cat.contains('garbage')) {
       return Icons.delete_outline_rounded;
     }
-    if (dept.contains('gas') || cat.contains('gas') || cat.contains('cylinder')) {
+    if (dept.contains('gas') ||
+        cat.contains('gas') ||
+        cat.contains('cylinder')) {
       return Icons.local_fire_department_outlined;
     }
     if (dept.contains('car') || cat.contains('vehicle')) {
@@ -162,10 +185,14 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
     if (dept.contains('hvac') || dept.contains('ac') || dept.contains('air')) {
       return Icons.ac_unit_rounded;
     }
-    if (dept.contains('carpent') || dept.contains('door') || dept.contains('lock') || dept.contains('window')) {
+    if (dept.contains('carpent') ||
+        dept.contains('door') ||
+        dept.contains('lock') ||
+        dept.contains('window')) {
       return Icons.carpenter_rounded;
     }
-    if (dept.contains('paint') || dept.contains('wall')) return Icons.format_paint_rounded;
+    if (dept.contains('paint') || dept.contains('wall'))
+      return Icons.format_paint_rounded;
     if (dept.contains('appliance')) return Icons.kitchen_rounded;
     return Icons.build_rounded;
   }
@@ -255,7 +282,9 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
                       });
                     },
                     decoration: InputDecoration(
-                      hintText: 'Search by ticket, category, room...',
+                      hintText: _tabController.index == 1
+                          ? 'Search extras by ticket, service, room...'
+                          : 'Search repairs by ticket, category, room...',
                       prefixIcon: const Icon(Icons.search_rounded, size: 20),
                       suffixIcon: _searchQuery.isNotEmpty
                           ? IconButton(
@@ -314,6 +343,30 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
                         );
                       }).toList(),
                     ),
+                  ),
+                ],
+              ),
+            ),
+
+            Container(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _tabController.index == 1
+                          ? 'Extra Services ($_extrasCount)'
+                          : 'Repair Tickets ($_repairsCount)',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Refresh services',
+                    onPressed: _loadRepairs,
+                    icon: const Icon(Icons.refresh_rounded),
                   ),
                 ],
               ),
@@ -404,6 +457,7 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
                                             MaterialPageRoute(
                                               builder: (_) =>
                                                   CreateRepairRequestPage(
+                                                tenantId: widget.tenantId,
                                                 initialServiceType:
                                                     _tabController.index == 1
                                                         ? 'Extras'
@@ -439,7 +493,10 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
                                     _getPriorityColor(repair.priority);
 
                                 return Card(
-                                  elevation: 1.5,
+                                  margin: EdgeInsets.zero,
+                                  elevation: 1,
+                                  shadowColor:
+                                      Colors.black.withValues(alpha: 0.04),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(16),
                                     side: BorderSide(
@@ -492,35 +549,66 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
                                                   ),
                                                   const SizedBox(width: 8),
                                                   Container(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
                                                       horizontal: 7,
                                                       vertical: 2.5,
                                                     ),
                                                     decoration: BoxDecoration(
-                                                      color: repair.isExtraService
-                                                          ? Colors.purple.shade50
+                                                      color: repair
+                                                              .isExtraService
+                                                          ? Colors
+                                                              .purple.shade50
                                                           : Colors.blue.shade50,
                                                       borderRadius:
-                                                          BorderRadius.circular(6),
+                                                          BorderRadius.circular(
+                                                              6),
                                                       border: Border.all(
-                                                        color: repair.isExtraService
-                                                            ? Colors.purple.shade200
-                                                            : Colors.blue.shade200,
+                                                        color:
+                                                            repair.isExtraService
+                                                                ? Colors.purple
+                                                                    .shade200
+                                                                : Colors.blue
+                                                                    .shade200,
                                                       ),
                                                     ),
-                                                    child: Text(
-                                                      repair.isExtraService
-                                                          ? '✨ Extra'
-                                                          : '🛠️ Repair',
-                                                      style: TextStyle(
-                                                        color: repair.isExtraService
-                                                            ? Colors.purple.shade800
-                                                            : Colors.blue.shade800,
-                                                        fontWeight:
-                                                            FontWeight.bold,
-                                                        fontSize: 10,
-                                                      ),
+                                                    child: Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        Icon(
+                                                          repair.isExtraService
+                                                              ? Icons
+                                                                  .cleaning_services_outlined
+                                                              : Icons
+                                                                  .handyman_outlined,
+                                                          size: 12,
+                                                          color: repair
+                                                                  .isExtraService
+                                                              ? Colors.purple
+                                                                  .shade800
+                                                              : Colors.blue
+                                                                  .shade800,
+                                                        ),
+                                                        const SizedBox(
+                                                            width: 4),
+                                                        Text(
+                                                          repair.isExtraService
+                                                              ? 'Extra'
+                                                              : 'Repair',
+                                                          style: TextStyle(
+                                                            color: repair
+                                                                    .isExtraService
+                                                                ? Colors.purple
+                                                                    .shade800
+                                                                : Colors.blue
+                                                                    .shade800,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            fontSize: 10,
+                                                          ),
+                                                        ),
+                                                      ],
                                                     ),
                                                   ),
                                                 ],
@@ -532,17 +620,20 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
                                                   vertical: 4,
                                                 ),
                                                 decoration: BoxDecoration(
-                                                  color: statusColor
-                                                      .withValues(alpha: 0.1),
+                                                  color: statusColor.withValues(
+                                                      alpha: 0.1),
                                                   borderRadius:
-                                                      BorderRadius.circular(8),
+                                                      BorderRadius.circular(20),
+                                                  border: Border.all(
+                                                    color: statusColor
+                                                        .withValues(alpha: 0.3),
+                                                  ),
                                                 ),
                                                 child: Text(
                                                   repair.status,
                                                   style: TextStyle(
                                                     color: statusColor,
-                                                    fontWeight:
-                                                        FontWeight.bold,
+                                                    fontWeight: FontWeight.bold,
                                                     fontSize: 11,
                                                   ),
                                                 ),
@@ -592,26 +683,33 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
                                             runSpacing: 6,
                                             children: [
                                               Container(
-                                                padding: const EdgeInsets.symmetric(
-                                                    horizontal: 10, vertical: 5),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 5),
                                                 decoration: BoxDecoration(
-                                                  color: repair.staffName != null
+                                                  color: repair.staffName !=
+                                                          null
                                                       ? Colors.blue.shade50
                                                       : Colors.amber.shade50,
                                                   borderRadius:
                                                       BorderRadius.circular(8),
                                                 ),
                                                 child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
                                                   children: [
                                                     Icon(
                                                       repair.staffName != null
                                                           ? Icons.person_rounded
-                                                          : Icons.pending_outlined,
+                                                          : Icons
+                                                              .pending_outlined,
                                                       size: 14,
-                                                      color: repair.staffName != null
+                                                      color: repair.staffName !=
+                                                              null
                                                           ? Colors.blue.shade800
-                                                          : Colors.amber.shade800,
+                                                          : Colors
+                                                              .amber.shade800,
                                                     ),
                                                     const SizedBox(width: 6),
                                                     Text(
@@ -620,43 +718,58 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
                                                           : 'Awaiting Staff Assignment',
                                                       style: TextStyle(
                                                         fontSize: 11,
-                                                        fontWeight: FontWeight.w600,
-                                                        color: repair.staffName != null
-                                                            ? Colors.blue.shade900
-                                                            : Colors.amber.shade900,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: repair
+                                                                    .staffName !=
+                                                                null
+                                                            ? Colors
+                                                                .blue.shade900
+                                                            : Colors
+                                                                .amber.shade900,
                                                       ),
                                                     ),
                                                   ],
                                                 ),
                                               ),
-                                              if (repair.status.toLowerCase() == 'resolved')
+                                              if (repair.status.toLowerCase() ==
+                                                  'resolved')
                                                 Container(
-                                                  padding: const EdgeInsets.symmetric(
-                                                      horizontal: 8, vertical: 5),
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 5),
                                                   decoration: BoxDecoration(
                                                     color: Colors.green.shade50,
                                                     borderRadius:
-                                                        BorderRadius.circular(8),
+                                                        BorderRadius.circular(
+                                                            8),
                                                     border: Border.all(
-                                                        color: Colors.green.shade200),
+                                                        color: Colors
+                                                            .green.shade200),
                                                   ),
                                                   child: Row(
-                                                    mainAxisSize: MainAxisSize.min,
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
                                                     children: [
                                                       const Icon(
                                                         Icons.verified_rounded,
                                                         size: 13,
-                                                        color: Color(0xFF10B981),
+                                                        color:
+                                                            Color(0xFF10B981),
                                                       ),
                                                       const SizedBox(width: 4),
                                                       Text(
-                                                        repair.completionImages.isNotEmpty
+                                                        repair.completionImages
+                                                                .isNotEmpty
                                                             ? 'Proof Attached'
                                                             : 'Resolved',
                                                         style: const TextStyle(
                                                           fontSize: 11,
-                                                          fontWeight: FontWeight.bold,
-                                                          color: Color(0xFF15803D),
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          color:
+                                                              Color(0xFF15803D),
                                                         ),
                                                       ),
                                                     ],
@@ -664,6 +777,30 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
                                                 ),
                                             ],
                                           ),
+                                          if (repair.description != null &&
+                                              repair.description!
+                                                  .trim()
+                                                  .isNotEmpty) ...[
+                                            const SizedBox(height: 12),
+                                            Container(
+                                              width: double.infinity,
+                                              padding: const EdgeInsets.all(12),
+                                              decoration: BoxDecoration(
+                                                color: Colors.grey.shade50,
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              child: Text(
+                                                repair.description!.trim(),
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: Colors.grey.shade700,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                           const SizedBox(height: 12),
                                           const Divider(height: 1),
                                           const SizedBox(height: 8),
@@ -696,8 +833,7 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
                                                   style: TextStyle(
                                                     color: priorityColor,
                                                     fontSize: 11,
-                                                    fontWeight:
-                                                        FontWeight.w600,
+                                                    fontWeight: FontWeight.w600,
                                                   ),
                                                 ),
                                               ),
@@ -723,6 +859,7 @@ class _RepairRequestListPageState extends State<RepairRequestListPage>
             context,
             MaterialPageRoute(
               builder: (_) => CreateRepairRequestPage(
+                tenantId: widget.tenantId,
                 initialServiceType:
                     _tabController.index == 1 ? 'Extras' : 'Repairs',
               ),

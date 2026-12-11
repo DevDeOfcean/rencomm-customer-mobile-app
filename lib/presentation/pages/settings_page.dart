@@ -48,7 +48,8 @@ class SettingsPage extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: AppTheme.primaryBlue.withValues(alpha: 0.1),
+                              color:
+                                  AppTheme.primaryBlue.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: const Icon(
@@ -92,7 +93,9 @@ class SettingsPage extends StatelessWidget {
                       itemCount: CountryConfig.supportedCountries.length,
                       separatorBuilder: (context, index) => Divider(
                         height: 1,
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFF1F5F9),
                       ),
                       itemBuilder: (context, index) {
                         final country = CountryConfig.supportedCountries[index];
@@ -126,7 +129,8 @@ class SettingsPage extends StatelessWidget {
                             '${country.currency} (${country.currencySymbol})  •  Dial Code: ${country.dialCode}',
                             style: TextStyle(
                               fontSize: 12,
-                              color: isDark ? Colors.grey[400] : Colors.grey[600],
+                              color:
+                                  isDark ? Colors.grey[400] : Colors.grey[600],
                             ),
                           ),
                           trailing: isSelected
@@ -356,8 +360,7 @@ class SettingsPage extends StatelessWidget {
                                       backgroundColor: AppTheme.successColor,
                                       behavior: SnackBarBehavior.floating,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(10),
+                                        borderRadius: BorderRadius.circular(10),
                                       ),
                                     ),
                                   );
@@ -385,8 +388,7 @@ class SettingsPage extends StatelessWidget {
                                       backgroundColor: AppTheme.errorColor,
                                       behavior: SnackBarBehavior.floating,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(10),
+                                        borderRadius: BorderRadius.circular(10),
                                       ),
                                     ),
                                   );
@@ -401,8 +403,7 @@ class SettingsPage extends StatelessWidget {
                                       backgroundColor: AppTheme.errorColor,
                                       behavior: SnackBarBehavior.floating,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(10),
+                                        borderRadius: BorderRadius.circular(10),
                                       ),
                                     ),
                                   );
@@ -415,8 +416,8 @@ class SettingsPage extends StatelessWidget {
                               width: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                    Colors.white),
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(Colors.white),
                               ),
                             )
                           : const Text(
@@ -481,7 +482,9 @@ class SettingsPage extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                   side: BorderSide(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
                   ),
                 ),
                 leading: Container(
@@ -511,7 +514,9 @@ class SettingsPage extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                   side: BorderSide(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
                   ),
                 ),
                 leading: Container(
@@ -527,7 +532,8 @@ class SettingsPage extends StatelessWidget {
                   'WhatsApp Support',
                   style: GoogleFonts.inter(fontWeight: FontWeight.w600),
                 ),
-                subtitle: const Text('Instant chat with property representative'),
+                subtitle:
+                    const Text('Instant chat with property representative'),
                 onTap: () async {
                   Navigator.pop(sheetCtx);
                   final uri = Uri.parse('https://wa.me/97141234567');
@@ -541,7 +547,9 @@ class SettingsPage extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                   side: BorderSide(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
                   ),
                 ),
                 leading: Container(
@@ -648,7 +656,6 @@ class SettingsPage extends StatelessWidget {
       ),
       body: BlocBuilder<SettingsBloc, SettingsState>(
         builder: (context, state) {
-          final isDarkMode = state.themeMode == ThemeMode.dark;
           final currentLocale = state.locale?.languageCode ?? 'en';
           final country = state.country;
 
@@ -695,7 +702,8 @@ class SettingsPage extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: AppTheme.primaryBlue.withValues(alpha: 0.12),
+                              color:
+                                  AppTheme.primaryBlue.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -794,26 +802,11 @@ class SettingsPage extends StatelessWidget {
 
                 const SizedBox(height: 20),
 
-                // 2. Appearance & Display
-                _buildSectionHeader('Appearance & Language'),
+                // 2. Language
+                _buildSectionHeader('Language'),
                 _buildSettingsCard(
                   context,
                   children: [
-                    _buildSwitchTile(
-                      icon: Icons.dark_mode_rounded,
-                      iconColor: const Color(0xFF8B5CF6),
-                      title: 'Dark Mode',
-                      subtitle: 'Switch between light and dark visual themes',
-                      value: isDarkMode,
-                      onChanged: (val) {
-                        context.read<SettingsBloc>().add(
-                              SettingsThemeChanged(
-                                val ? ThemeMode.dark : ThemeMode.light,
-                              ),
-                            );
-                      },
-                    ),
-                    _buildDivider(context),
                     ListTile(
                       leading: Container(
                         padding: const EdgeInsets.all(8),
@@ -835,7 +828,9 @@ class SettingsPage extends StatelessWidget {
                         ),
                       ),
                       subtitle: Text(
-                        currentLocale == 'en' ? 'English (US)' : 'العربية (Arabic)',
+                        currentLocale == 'en'
+                            ? 'English (US)'
+                            : 'العربية (Arabic)',
                         style: TextStyle(
                           fontSize: 12,
                           color: isDark ? Colors.grey[400] : Colors.grey[600],
@@ -976,12 +971,15 @@ class SettingsPage extends StatelessWidget {
                           fontSize: 14,
                         ),
                       ),
-                      subtitle: const Text('Rencomm SRM Customer Suite v1.0.0+1'),
+                      subtitle:
+                          const Text('Rencomm SRM Customer Suite v1.0.0+1'),
                       trailing: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -1054,42 +1052,6 @@ class SettingsPage extends StatelessWidget {
       height: 1,
       thickness: 1,
       color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-    );
-  }
-
-  Widget _buildSwitchTile({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return ListTile(
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: iconColor.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(icon, color: iconColor, size: 20),
-      ),
-      title: Text(
-        title,
-        style: GoogleFonts.inter(
-          fontWeight: FontWeight.w600,
-          fontSize: 14,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(fontSize: 12, color: Colors.grey),
-      ),
-      trailing: Switch(
-        value: value,
-        onChanged: onChanged,
-        activeThumbColor: AppTheme.primaryBlue,
-      ),
     );
   }
 
